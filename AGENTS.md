@@ -1,0 +1,24 @@
+# Trabalhar no Spin Arena
+
+Comece pelo [roadmap](ROADMAP.md). Ele identifica o commit de referência, a primeira tarefa sugerida, os critérios de aceite e um comando reproduzível para a simulação. O [README](README.md) explica como jogar. [Referências de design](docs/referencias.md) reúne as gerações de brinquedos e as críticas dos jogos que orientaram o projeto.
+
+## Onde mexer
+
+| Se o trabalho envolve… | Comece aqui | Confira também |
+|---|---|---|
+| Uma peça ou atributo | `src/catalog.js` · `Spin.slots`, `Spin.stats` | `src/model.js` desenha o perfil e `src/battle.js` aplica o atributo. Alterações precisam chegar à oficina e ao duelo. |
+| Lançador e corda | `src/launcher.js` · `Spin.rig`, `Spin.pull` | `launch()` em `src/app.js` passa potência e ângulo a `Spin.newBattle`. Acessórios ficam fora das seis peças. |
+| Colisão, guarda, impulso ou vitória | `src/battle.js` · `Spin.newBattle`, `Spin.action`, `Spin.step` | `frame()` em `src/app.js` acumula tempo e avança a simulação em passos de 1/120 s. `src/scene.js` desenha o resultado. |
+| Pião, arena ou câmera | `src/model.js` e `src/scene.js` | A malha é compartilhada por oficina e combate. O raio de colisão é uma aproximação circular calculada a partir do anel. |
+| Tela, navegação ou save | `src/app.js`, `index.html`, `style.css` | O roteamento usa hashes. O armazenamento usa `spin.garage.v1` por origem do navegador. |
+
+## Contratos que evitam regressões
+
+- O jogo roda como site estático em `/Spin/`. Os scripts clássicos com `defer` compartilham `window.Spin` e são carregados na ordem estabelecida pelo HTML. Verifique essa ordem ao extrair um arquivo.
+- `build.parts` segue núcleo, anel, disco, mecanismo, eixo e ponta. `build.launcher` e `build.cord` são índices independentes. Na versão atual, inserir uma opção no meio de uma lista muda o significado de saves antigos. Acrescente ao fim ou faça a migração descrita em C3.
+- `Spin.step` usa segundos, `Spin.newBattle` recebe o ângulo de lançamento em graus e a geometria dos portões usa radianos. A arena tem raio lógico 1. Preserve a separação entre unidades da simulação e pixels do Canvas.
+- Ao ampliar o catálogo, confira a chave da malha em `model.js`. A concatenação atual dos índices sem separador é ambígua quando listas passam a usar índices com dois dígitos.
+- `route()` atualmente descarta a partida em curso. Leve isso em conta ao acrescentar pausa, retomada ou rotas para o circuito. A revanche precisa reiniciar o estado transitório do duelo.
+- Para testar física sem DOM, carregue catálogo, lançador e motor na sequência indicada pelo comando do roadmap. Para testar acesso, valide o fluxo em um navegador por HTTP sob `/Spin/`.
+
+Ao concluir um item, registre o ID, o comportamento observado e o teste executado no roadmap. Mudanças de escopo pedidas pelo mantenedor têm prioridade sobre a ordem sugerida.

@@ -1,6 +1,8 @@
 # Spin Arena
 
-Jogo de duelos de piões para navegador. Abra **index.html** no computador para jogar. O projeto também pode ser servido por qualquer servidor estático. Os modelos são gerados localmente.
+[Jogar no GitHub Pages](https://eddiericobom.github.io/Spin/) · [Roadmap de desenvolvimento](ROADMAP.md) · [Guia para a próxima IA](AGENTS.md)
+
+Jogo de duelos de piões para navegador, com modelos 3D gerados por código. Para jogar localmente, abra o index.html na pasta do projeto. O roadmap explica como testar a mesma estrutura de URLs usada no Pages.
 
 ## Primeiro duelo
 
