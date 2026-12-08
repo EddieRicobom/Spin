@@ -1,0 +1,88 @@
+// Arena units use a bowl radius of 1. Simulation runs at a fixed timestep.
+(() => {
+  const tau=Math.PI*2;
+  Spin.atGate=(angle,arena)=>Math.cos((angle-arena.rotation)*arena.gates)>Math.cos(arena.opening*arena.gates);
+  function top(build,x,vx,vy,charge) {
+    const stats=Spin.stats(build);
+    return {build,stats,x,y:0,vx,vy,spin:74+26*charge,lock:100,radius:.10*stats.radius,
+      angle:0,cooldown:0,guard:0,guardCooldown:0};
+  }
+  Spin.newBattle=function(build,rival,arena,power,angle){
+    const rad=angle*Math.PI/180, v=.53+power*.52;
+    return {arena,player:top(build,-.53,v*Math.cos(rad),v*Math.sin(rad),power),
+      cpu:top(rival,.53,-.67,.29,.83),time:0,contact:0,hits:0,flash:0,impact:null,result:null,aiTimer:1.8};
+  };
+  function boost(a,b) {
+    if(a.cooldown>0||a.spin<9)return false;
+    const dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy)||1;
+    const impulse=.58+a.stats.speed*.009;
+    a.vx+=dx/d*impulse;a.vy+=dy/d*impulse;a.spin-=5;a.cooldown=2.1;
+    return true;
+  }
+  function guard(a){
+    if(a.guardCooldown>0||a.spin<5)return false;
+    a.guard=.62;a.guardCooldown=1.9;a.spin-=2;return true;
+  }
+  Spin.action=function(b,action){
+    if(!b||b.result)return false;
+    return action==='boost'?boost(b.player,b.cpu):guard(b.player);
+  };
+  function move(a,b,arena,dt) {
+    const dist=Math.hypot(a.x,a.y), grip=a.stats.grip;
+    const chase=.12+grip*.065, swirl=.06*grip;
+    const fx=(b.x-a.x)*chase-a.x*arena.slope-a.y*swirl;
+    const fy=(b.y-a.y)*chase-a.y*arena.slope+a.x*swirl;
+    const drag=Math.exp(-(.32+grip*.035)*dt);
+    a.vx=(a.vx+fx*dt)*drag;a.vy=(a.vy+fy*dt)*drag;
+    a.x+=a.vx*dt;a.y+=a.vy*dt;
+    a.spin=Math.max(0,a.spin-(3.6-a.stats.stamina*.024+Math.hypot(a.vx,a.vy)*.28)*dt);
+    a.angle+=(4+a.spin*.18)*dt;
+    a.cooldown=Math.max(0,a.cooldown-dt);a.guard=Math.max(0,a.guard-dt);a.guardCooldown=Math.max(0,a.guardCooldown-dt);
+    const r=Math.hypot(a.x,a.y);
+    if(r>1-a.radius && !Spin.atGate(Math.atan2(a.y,a.x),arena)){
+      const nx=a.x/r,ny=a.y/r, vn=a.vx*nx+a.vy*ny;
+      if(vn>0){a.vx-=1.65*vn*nx;a.vy-=1.65*vn*ny;a.spin=Math.max(0,a.spin-vn*.65);}
+      a.x=nx*(1-a.radius);a.y=ny*(1-a.radius);
+    }
+  }
+  function hit(a,b,speed){
+    const factor=a.guard>0?.30:1;
+    a.lock-=speed*(17+b.stats.attack*.22)*(1.45-a.stats.stability*.009)*factor;
+    a.spin=Math.max(0,a.spin-speed*3*(a.stats.damp?.54:1)*factor);
+  }
+  function loss(t){
+    if(Math.hypot(t.x,t.y)>1.05)return 'Saída da arena';
+    if(t.lock<=0)return 'Desmonte';
+    if(t.spin<=0)return 'Fim de giro';
+    return '';
+  }
+  Spin.step=function(m,dt){
+    if(m.result)return;
+    const a=m.player,b=m.cpu;
+    m.time+=dt;m.aiTimer-=dt;m.contact=Math.max(0,m.contact-dt);m.flash=Math.max(0,m.flash-dt);
+    if(m.aiTimer<=0){
+      if(Math.hypot(a.x-b.x,a.y-b.y)<.36 && a.cooldown>1)guard(b);
+      else boost(b,a);
+      m.aiTimer=2.7+Math.sin(m.time*4)*.5;
+    }
+    move(a,b,m.arena,dt);move(b,a,m.arena,dt);
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),min=a.radius+b.radius;
+    if(d<min){
+      const nx=d?dx/d:1,ny=d?dy/d:0,push=(min-d)/2;
+      a.x-=nx*push;a.y-=ny*push;b.x+=nx*push;b.y+=ny*push;
+      const speed=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+      if(speed>0){
+        const ma=a.stats.mass*(1+a.stats.defense/200)*(a.guard>0?1.7:1);
+        const mb=b.stats.mass*(1+b.stats.defense/200)*(b.guard>0?1.7:1);
+        const j=(1.58+.15*(a.stats.spring+b.stats.spring))*speed/(1/ma+1/mb);
+        a.vx-=nx*j/ma;a.vy-=ny*j/ma;b.vx+=nx*j/mb;b.vy+=ny*j/mb;
+        if(m.contact===0 && speed>.11){
+          hit(a,b,speed);hit(b,a,speed);m.hits++;m.contact=.16;m.flash=.23;
+          m.impact={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+        }
+      }
+    }
+    const la=loss(a),lb=loss(b);
+    if(la||lb)m.result={winner:la&&lb?'draw':la?'cpu':'player',reason:la&&lb?'Queda simultânea':la||lb};
+  };
+})();

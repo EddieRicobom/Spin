@@ -1,1 +1,28 @@
-# Spin
+# Spin Arena
+
+Jogo de duelos de piões para navegador. Abra **index.html** no computador para jogar. O projeto também pode ser servido por qualquer servidor estático. Os modelos são gerados localmente.
+
+## Primeiro duelo
+
+1. Escolha um dos três conjuntos na garagem. Cada um guarda sua própria montagem.
+2. Na oficina, alterne entre núcleo, anel, disco, mecanismo, eixo e ponta. Arraste o modelo para inspecioná-lo ou use **Separar peças**. As mudanças ficam salvas no navegador.
+3. Escolha também o lançador e a corda. **Torque + Chicote** dá a maior força e exige precisão. **Mira + Longa** oferece uma janela maior e desvio pequeno.
+4. Entre na arena, escolha estádio, adversário e ângulo. Clique em **Preparar puxada** e depois em **Soltar corda** quando o marcador entrar na faixa verde.
+5. Use **Impulso** ou Espaço para investir contra o adversário, e **Guarda** ou G para amortecer um choque. Ambos custam giro e têm recarga. O contorno verde identifica seu pião. As aberturas em coral são saídas.
+6. A rodada acaba por saída, desmonte ou fim do giro. Dois piões eliminados no mesmo passo empatam. Use **Jogar de novo** para outra puxada.
+
+## Como expandir
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `src/catalog.js` | Peças, montagens iniciais, atributos derivados e perfis dos estádios. |
+| `src/launcher.js` | Lançadores, cordas, ilustração do conjunto e conversão do tempo de soltura em força e desvio. |
+| `src/model.js` | Geometria tridimensional das peças e projeção das faces em Canvas 2D. |
+| `src/battle.js` | Movimento, colisões, IA, comandos e condições de vitória. A simulação avança a cada 1/120 s. |
+| `src/scene.js` | Bancada, estádios, indicação de guarda e efeitos de impacto. |
+| `src/app.js` | Navegação, controles, salvamento e ciclo da partida. |
+| [Referências de design](docs/referencias.md) | Brinquedos, catálogo de jogos e decisões derivadas de críticas. |
+
+Para acrescentar uma peça, adicione uma opção ao fim da lista do encaixe com nome, descrição, perfil, massa e modificadores. A oficina lê os seletores do catálogo. Preserve a ordem das opções existentes para manter a compatibilidade com montagens salvas. Para criar um estádio circular, acrescente um perfil a `Spin.arenas`. O desenho e as colisões usam as mesmas aberturas.
+
+O protótipo usa JavaScript e Canvas, sem dependências nem compilação. Os valores de massa, força e resistência servem ao balanceamento. O histórico e as montagens são locais ao navegador.
