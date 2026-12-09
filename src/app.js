@@ -344,8 +344,7 @@
   app.addEventListener('change',e=>{
     if(e.target.id==='beast'){build().beast=+e.target.value;persist();workshop();$('#beast').focus();return;}
     if(e.target.id==='map'||e.target.id==='rival'){
-      if(e.target.id==='beast'){build().beast=+e.target.value;persist();workshop();$('#beast').focus();return;}
-    if(e.target.id==='map')arenaId=+e.target.value;else {rivalId=+e.target.value;cpuBuild=rollRival();}
+      if(e.target.id==='map')arenaId=+e.target.value;else {rivalId=+e.target.value;cpuBuild=rollRival();}
       const id=e.target.id;pullStart=null;arenaPage();$('#'+id).focus();
     }
   });
