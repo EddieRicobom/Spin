@@ -4,7 +4,7 @@
   function mesh(build) {
     const key = build.parts.join(',')+build.color;
     if(cache.has(key)) return cache.get(key);
-    const faces=[], parts=Spin.slots.map((s,i)=>s.options[build.parts[i]]);
+    const faces=[], rims=[], parts=Spin.slots.map((s,i)=>s.options[build.parts[i]]);
     let floor=0;
     for(let slot=5;slot>=0;slot--) {
       const p=parts[slot], bottom=floor;
@@ -13,6 +13,10 @@
           const a=tau*i/n, r=radius*(1+(profile(i/n)-1)*amp);
           return [r*Math.cos(a+twist),r*Math.sin(a+twist),bottom+z];
         }));
+        // The widest vertex in each column follows the visible flutes and their twist.
+        const rim=rows[0].map((_,i)=>rows.reduce((outer,row)=>
+          Math.hypot(row[i][0],row[i][1])>Math.hypot(outer[0],outer[1])?row[i]:outer,rows[0][i]));
+        rims.push({slot,rim});
         for(let k=1;k<rows.length;k++) for(let i=0;i<n;i++){
           const next=(i+1)%n;
           const vertices=[rows[k-1][i],rows[k-1][next],rows[k][next],rows[k][i]];
@@ -26,22 +30,28 @@
       const metal='#abb8d0', edge='#edefef', dark='#34425c', accent=build.color, h=p.height;
       if(slot===1){
         // Swept teeth and a separate inset armor band create a readable attack profile.
-        const sweep=t=>{const u=(t*p.shape)%1;return .73+.27*Math.min(1,u/.58,(1-u)/.18)};
-        shell([[.50,0,dark],[p.radius*.96,.02,dark],[p.radius,h*.70,metal,.06],[p.radius*.94,h,edge,.09],[.65,h+.04,metal,.12,.55],[.53,h+.02,dark,.14,0]],p.shape*8,sweep);
-        shell([[.72,h+.032,dark,.12],[.68,h+.065,accent,.14],[.55,h+.073,accent,.16],[.43,h+.05,dark,.17,0]],p.shape*8,sweep);
+        const sweep=t=>{if(p.smooth)return 1;const u=(t*p.shape)%1;return .73+.27*Math.min(1,u/.58,(1-u)/.18)};
+        shell([[.50,0,dark],[p.radius*.96,.02,dark],[p.radius,h*.70,metal,.06],[p.radius*.94,h,edge,.09],[.65,h+.04,metal,.12,.55],[.53,h+.02,dark,.14,0]],p.smooth?p.shape:p.shape*8,sweep);
+        shell([[.72,h+.032,dark,.12],[.68,h+.065,accent,.14],[.55,h+.073,accent,.16],[.43,h+.05,dark,.17,0]],p.smooth?p.shape:p.shape*8,sweep);
       } else if(slot===0){
         shell([[.5,0,dark],[.47,.06,metal],[.39,.10,dark],[p.radius,.11,accent],[p.radius*.88,h+.08,accent],[.14,h+.085,edge],[.105,h+.10,dark],[.001,h+.102,'#d7f690']],p.shape);
       } else if(slot===5){
-        shell([[.001,0,dark],[p.radius*.8,.02,metal],[.25,h*.7,dark],[.24,h,accent]],p.shape);
+        shell([[.001,0,dark],[p.radius*.8,.02,metal],[p.radius,h*.7,dark],[.24,h,accent]],p.shape);
       } else {
         const palette=slot===2?[dark,metal,edge,dark]:slot===3?[dark,accent,metal,dark]:[dark,metal,accent,dark];
         shell([[p.radius*.75,0,dark],[p.radius*.94,.012,palette[0]],[p.radius,h*.68,palette[1]],[p.radius*.94,h,palette[2]],[.01,h,palette[3]]],p.shape*2,t=>Math.cos(t*tau*p.shape)>.5?.94:1);
       }
       floor+=h;
     }
-    const result={faces,height:floor};
+    const result={faces,rims,height:floor};
     if(cache.size>32)cache.clear();
     cache.set(key,result);return result;
   }
+  function rotation(yaw,leanX,leanY){
+    const c=Math.cos(yaw),s=Math.sin(yaw),cx=Math.cos(leanX),sx=Math.sin(leanX),cy=Math.cos(leanY),sy=Math.sin(leanY);
+    return [c*cy+s*sx*sy,s*cx,-c*sy+s*sx*cy,
+      -s*cy+c*sx*sy,c*cx,s*sy+c*sx*cy, cx*sy,-sx,cx*cy];
+  }
+  Spin.rotation=rotation;
   Spin.mesh=mesh;
 })();

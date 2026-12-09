@@ -12,7 +12,8 @@ Spin.slots = [
     {name:'Bastião', shape:8, radius:.98, height:.24, mass:16, lock:3, note:'Oito ombros largos absorvem golpes.'},
     {name:'Foice', shape:5, radius:1.06, height:.18, mass:11, strike:2, speed:2, note:'Cinco pás longas alcançam o rival mais cedo.'},
     {name:'Martelo', shape:2, radius:1.08, height:.25, mass:17, strike:5, note:'Dois ressaltos pesados têm alcance e impacto altos. A massa atrasa a arrancada.'},
-    {name:'Escama', shape:7, radius:.90, height:.20, mass:10, lock:2, note:'Sete escamas curtas protegem a trava e deixam o pião leve, com alcance menor.'}]},
+    {name:'Escama', shape:7, radius:.90, height:.20, mass:10, lock:2, note:'Sete escamas curtas protegem a trava e deixam o pião leve, com alcance menor.'},
+    {name:'Liso', shape:32, smooth:true, radius:1, height:.22, mass:13, strike:4, note:'Aro contínuo com a mesma massa e alcance da Garra. A borda arredondada desliza no contato.'}]},
   { id:'disc', name:'Disco de peso', options:[
     {name:'Órbita', shape:12, radius:.88, height:.13, mass:12, note:'Peso na borda prolonga o giro.'},
     {name:'Lastro', shape:8, radius:.76, height:.19, mass:16, lock:1, note:'Metal espesso resiste ao recuo.'},

@@ -74,7 +74,9 @@
       const btn=$('[data-do="'+id+'"]');
       if(btn){
         btn.disabled=battle.player[cd]>0||(id==='dodge'?battle.player.spin<=cost:battle.player.spin<cost);
-        if(id==='dodge')btn.textContent=battle.player[cd]>0?'Esquiva · '+battle.player[cd].toFixed(1)+' s':'Esquiva · E';
+        const names={boost:['Impulso','Espaço'],guard:['Guarda','G'],dodge:['Esquiva','E']};
+        const [name,shortcut]=names[id];
+        btn.textContent=battle.player[cd]>0?name+' · '+battle.player[cd].toFixed(1)+' s':btn.disabled?name+' · giro insuficiente':name+' · '+shortcut;
       }
     }
   }
@@ -101,10 +103,10 @@
     const d=el.dataset;
     if(d.do==='sound'){muted=!muted;Spin.audio.setMuted(muted);if(!muted){Spin.audio.unlock();Spin.audio.play('pull');}persist();el.textContent=muted?'Som desligado':'Som ligado';el.setAttribute('aria-pressed',String(!muted));}
     else if(d.build!==undefined){active=+d.build;persist();render();}
-    else if(d.slot!==undefined){slot=+d.slot;workshop();}
-    else if(d.option!==undefined){const b=build();if(slot<6)b.parts[slot]=+d.option;else b[slot===6?'launcher':'cord']=+d.option;persist();workshop();}
-    else if(d.color!==undefined){build().color=Spin.colors[+d.color];persist();workshop();}
-    else if(d.do==='explode'){exploded=!exploded;workshop();}
+    else if(d.slot!==undefined){slot=+d.slot;workshop();$('[data-slot="'+slot+'"]').focus();}
+    else if(d.option!==undefined){const b=build();if(slot<6)b.parts[slot]=+d.option;else b[slot===6?'launcher':'cord']=+d.option;persist();workshop();$('[data-option="'+d.option+'"]').focus();}
+    else if(d.color!==undefined){build().color=Spin.colors[+d.color];persist();workshop();$('[data-color="'+d.color+'"]').focus();}
+    else if(d.do==='explode'){exploded=!exploded;workshop();$('[data-do="explode"]').focus();}
     else if(d.do==='pull')launch();
     else if(d.do==='retry'){battle=null;pullStart=null;arenaPage();}
     else if(d.do==='skip'){battle.cinematic=null;arenaPage();}
@@ -116,7 +118,7 @@
   app.addEventListener('change',e=>{
     if(e.target.id==='map'||e.target.id==='rival'){
       if(e.target.id==='map')arenaId=+e.target.value;else rivalId=+e.target.value;
-      pullStart=null;arenaPage();
+      const id=e.target.id;pullStart=null;arenaPage();$('#'+id).focus();
     }
   });
   app.addEventListener('pointerdown',e=>{

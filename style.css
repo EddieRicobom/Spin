@@ -35,3 +35,14 @@ main:has(.arena-layout) h1{font-size:clamp(2rem,4vw,3.3rem)}
 }
 
 .graphics-status{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#121623;color:var(--ink);z-index:1}
+
+/* Keep workshop choices and combat controls comfortable on touchscreens. */
+@media (max-width:760px){
+  .slots button{min-height:44px;padding:9px 12px}
+  .colors button{width:44px;height:44px}
+  .choice{min-height:48px}
+  .arena-controls button{width:100%;min-height:48px}
+  .arena-controls button:first-child{grid-column:1 / -1}
+  .arena-controls{gap:8px}
+  .arena-layout .hud small{gap:8px;flex-wrap:wrap}
+}

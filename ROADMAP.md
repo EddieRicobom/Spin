@@ -79,7 +79,7 @@ B e C podem evoluir em entregas separadas. Balancear o circuito antes de estabil
 **Duelo de referência.** Na raiz do repositório, com Node disponível, este comando roda a física sem navegador:
 
 ```sh
-node -e "global.window=global;require('./src/catalog.js');require('./src/launcher.js');require('./src/battle.js');const b=Spin.presets[0],p=Spin.pull(b,1.155,0),m=Spin.newBattle(Spin.copy(b),Spin.copy(Spin.presets[1]),Spin.arenas[0],p.power,p.angle);for(let i=0;i<14400 && !m.result;i++)Spin.step(m,1/120);if(!p.perfect || !m.result)process.exit(1);console.log(p.perfect,m.result,m.hits,m.time.toFixed(2))"
+node -e "global.window=global;require('./src/catalog.js');require('./src/launcher.js');require('./src/model.js');require('./src/contact.js');require('./src/battle.js');const b=Spin.presets[0],p=Spin.pull(b,1.155,0),m=Spin.newBattle(Spin.copy(b),Spin.copy(Spin.presets[1]),Spin.arenas[0],p.power,p.angle);for(let i=0;i<14400 && !m.result;i++)Spin.step(m,1/120);if(!p.perfect || !m.result)process.exit(1);console.log(p.perfect,m.result,m.hits,m.time.toFixed(2))"
 ```
 
 Na versão-base, Véspera faz uma puxada perfeita na Caldeira, sem comandos posteriores do jogador. Muralha vence por desmonte após **7 impactos em 15,92 s**. É uma referência de comparação. Mudanças intencionais de balanceamento podem alterar esses números; registre o antes, o depois e a razão.
@@ -118,3 +118,11 @@ Matriz de 540 duelos com os três presets em ambos os lados, os dois estádios, 
 | Saída | 10 | 71 |
 
 A duração média passou de 9,4 para 15,3 segundos. O próximo teste de B4 deve comparar as estratégias por montagem e colher relatos de jogadores sobre quando usar a guarda.
+
+## B1 / C4 — Contato por peça
+
+A arena usa o contorno 3D da montagem, com amostras arredondadas, atrito por par de peças e impulso no ponto de contato. Os passos menores perto do choque consideram velocidade de aproximação e giro. A inclinação usa uma aproximação amortecida e a arena usa um plano tangente para o apoio no piso.
+
+No duelo de referência do commit-base 7d51307, Véspera venceu por fim de giro em 22,26 s com seis impactos. Com os contatos por peça, Garra venceu em 11,31 s com três impactos. Trocando apenas Garra por Liso, que mantém todos os atributos, Muralha venceu em 10,68 s com cinco impactos. O primeiro toque passou de 0,608 s para 0,583 s.
+
+Execute `node tests/contact.cjs` para verificar os seis anéis contra os três rivais nas duas arenas, repetibilidade, separação vertical, recarga e empate. Em Edge headless via HTTP sob /Spin/, foram exercitados oficina, seleção de Liso, puxada, esquiva, replay WebGL e revanche. A calibração com brinquedos e a medição em Android físico continuam em aberto.

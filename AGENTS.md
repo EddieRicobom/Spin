@@ -9,7 +9,7 @@ Comece pelo [roadmap](ROADMAP.md). Ele identifica o commit de referência, a pri
 | Uma peça ou atributo | `src/catalog.js` · `Spin.slots`, `Spin.stats` | `src/model.js` desenha o perfil e `src/battle.js` aplica o atributo. Alterações precisam chegar à oficina e ao duelo. |
 | Lançador e corda | `src/launcher.js` · `Spin.rig`, `Spin.pull` | `launch()` em `src/app.js` passa potência e ângulo a `Spin.newBattle`. Acessórios ficam fora das seis peças. |
 | Colisão, guarda, impulso ou vitória | `src/battle.js` · `Spin.newBattle`, `Spin.action`, `Spin.step` | `frame()` em `src/app.js` acumula tempo e avança a simulação em passos de 1/120 s. `src/arena-gl.js` desenha o resultado. |
-| Pião, arena ou câmera | `src/model.js` e `src/arena-gl.js` | A oficina usa `src/preview-gl.js`. Os dois renderizadores usam `Spin.mesh(build)`. O piso usa a mesma altura `Spin.floorZ(arena,x,y)` no motor e na cena. O raio de colisão é uma aproximação circular calculada a partir do anel. |
+| Pião, arena ou câmera | `src/model.js` e `src/arena-gl.js` | A oficina usa `src/preview-gl.js`. Os dois renderizadores usam `Spin.mesh(build)`. O piso usa a mesma altura `Spin.floorZ(arena,x,y)` no motor e na cena. O contato entre piões usa contornos arredondados das seis peças em src/contact.js. |
 | Tela, navegação ou save | `src/app.js`, `index.html`, `style.css` | O roteamento usa hashes. O armazenamento usa `spin.garage.v1` por origem do navegador. |
 
 ## Contratos que evitam regressões
@@ -19,6 +19,6 @@ Comece pelo [roadmap](ROADMAP.md). Ele identifica o commit de referência, a pri
 - `Spin.step` usa segundos, `Spin.newBattle` recebe o ângulo de lançamento em graus e a geometria dos portões usa radianos. A arena tem raio lógico 1. Preserve a separação entre unidades da simulação e pixels do Canvas.
 - `route()` atualmente descarta a partida em curso. Leve isso em conta ao acrescentar pausa, retomada ou rotas para o circuito. A revanche precisa reiniciar o estado transitório do duelo.
 - A luz local e as partículas leem o instante, a posição 3D, a intensidade e a guarda do evento de impacto. Use o relógio interpolado do replay para sincronizar efeitos.
-- Para testar física sem DOM, carregue catálogo, lançador e motor na sequência indicada pelo comando do roadmap. Para testar acesso, valide o fluxo em um navegador por HTTP sob `/Spin/`.
+- Para testar física sem DOM, carregue catálogo, lançador, modelo, contato e motor na sequência indicada pelo comando do roadmap. Para testar acesso, valide o fluxo em um navegador por HTTP sob `/Spin/`.
 
 Ao concluir um item, registre o ID, o comportamento observado e o teste executado no roadmap. Mudanças de escopo pedidas pelo mantenedor têm prioridade sobre a ordem sugerida.

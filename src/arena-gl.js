@@ -233,11 +233,7 @@
     const mesh={buffer:upload(state.gl,data),count:data.length/10,slots,height};
     state.meshes.set(key,mesh);return mesh;
   }
-  function rotation(yaw,leanX,leanY){
-    const c=Math.cos(yaw),s=Math.sin(yaw),cx=Math.cos(leanX),sx=Math.sin(leanX),cy=Math.cos(leanY),sy=Math.sin(leanY);
-    return [c*cy+s*sx*sy,s*cx,-c*sy+s*sx*cy,
-      -s*cy+c*sx*sy,c*cx,s*sy+c*sx*cy, cx*sy,-sx,cx*cy];
-  }
+  const rotation=Spin.rotation;
   function drawTop(state,build,center,size,yaw,ax=0,ay=0,burst=0) {
     const mesh=topMesh(state,build);bind(state,mesh.buffer);
     if(!burst){
@@ -311,6 +307,34 @@
           return [x,y,floorHeight(arena,x,y)+.003];
         }
         if(j%7!==0)face(graphics,[shadowPoint(.110,a),shadowPoint(.116,a),shadowPoint(.116,b),shadowPoint(.110,b)],t.guard>0?'#72f4ff':col,.8);
+      }
+      // A raised cyan shield makes the short defensive window readable in the arena.
+      if(t.guard>0){
+        const radius=(t.radius||.10)*1.18;
+        const height=baseZ+.065;
+        for(let j=0;j<20;j++){
+          const a=TAU*j/20, b=TAU*(j+.68)/20;
+          tube(graphics,[t.x+radius*Math.cos(a),t.y+radius*Math.sin(a),height],
+            [t.x+radius*Math.cos(b),t.y+radius*Math.sin(b),height],.0025,4,'#72f4ff',1);
+        }
+        for(let j=0;j<4;j++){
+          const a=TAU*j/4+t.angle*.2;
+          tube(graphics,[t.x+radius*Math.cos(a),t.y+radius*Math.sin(a),height-.025],
+            [t.x+radius*Math.cos(a),t.y+radius*Math.sin(a),height+.025],.002,4,'#a8faff',1);
+        }
+      }
+      // Short rotating arcs reveal the direction and remaining energy of the spin.
+      if(battle && t.spin>3 && !cinema){
+        const radius=(t.radius||.10)*1.08, z=baseZ+.085;
+        const arcLength=.18+Math.min(1,t.spin/80)*.42;
+        for(let arc=0;arc<3;arc++){
+          const start=t.angle+arc*TAU/3;
+          for(let j=0;j<4;j++){
+            const a=start+arcLength*j/4,b=start+arcLength*(j+1)/4;
+            tube(graphics,[t.x+radius*Math.cos(a),t.y+radius*Math.sin(a),z],
+              [t.x+radius*Math.cos(b),t.y+radius*Math.sin(b),z],.0015,4,col,.55);
+          }
+        }
       }
       const speed=Math.hypot(t.vx||0,t.vy||0);
       if(speed>.26 && !cinema){
