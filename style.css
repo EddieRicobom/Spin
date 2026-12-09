@@ -46,3 +46,25 @@ main:has(.arena-layout) h1{font-size:clamp(2rem,4vw,3.3rem)}
   .arena-controls{gap:8px}
   .arena-layout .hud small{gap:8px;flex-wrap:wrap}
 }
+
+/* Workshop drafting surface */
+main:has(.workshop-layout){width:min(1440px,96vw)}
+.workshop-title h1{font-size:clamp(2.8rem,5vw,4.8rem)}
+.workshop-eyebrow{font:700 .68rem/1.2 Consolas,monospace;letter-spacing:.18em;color:#9bd4e2;margin-bottom:9px}
+.workshop-layout{grid-template-columns:minmax(0,1.1fr) minmax(340px,.9fr);gap:16px}
+.workshop-bench,.workshop-components{border-color:#435564;background:#151e29}
+.workshop-bench .stage{height:420px;background-color:#182a37;background-image:linear-gradient(#89c9d30f 1px,transparent 1px),linear-gradient(90deg,#89c9d30f 1px,transparent 1px),radial-gradient(ellipse at center,#385260 0%,#1a2935 70%);background-size:28px 28px,28px 28px,auto}
+.workshop-bench .stage canvas{z-index:1}
+.diagram-header,.diagram-caption,.diagram-cross,.inspect .tag{position:absolute;z-index:2;pointer-events:none}
+.diagram-header{top:20px;left:22px;right:22px;display:flex;justify-content:space-between;font:700 .68rem Consolas,monospace;letter-spacing:.12em;color:#b3d5dc}
+.diagram-caption{left:22px;bottom:20px;display:grid;gap:4px}.diagram-caption strong{font-size:1.12rem}.diagram-caption span{font: .72rem Consolas,monospace;color:#b5ccd0}
+.diagram-cross{inset:50% auto auto 50%;width:260px;height:260px;transform:translate(-50%,-50%);border:1px solid #b2dfe02b;border-radius:50%}
+.diagram-cross:before,.diagram-cross:after{content:'';position:absolute;background:#b2dfe02b}.diagram-cross:before{width:1px;height:125%;left:50%;top:-12.5%}.diagram-cross:after{height:1px;width:125%;top:50%;left:-12.5%}
+.workshop-specs{background:#18222e}.workshop-components{padding:24px}.components-header{display:flex;justify-content:space-between;align-items:center}.component-count{font: .75rem Consolas,monospace;color:#9bb1bc}
+.workshop-components .slots{margin:20px 0;gap:6px}.workshop-components .slots button{background:#1d2a35;border-color:#40515e;color:#bacbd0}.workshop-components .slots button[aria-pressed=true]{background:#d2fa65;border-color:#d2fa65;color:#172015}
+.selected-detail{display:flex;align-items:end;justify-content:space-between;gap:12px;padding:15px;border:1px solid #47606b;background:#20333e;margin-bottom:10px}
+.selected-detail small,.selected-detail strong{display:block}.selected-detail small{font: .64rem Consolas,monospace;letter-spacing:.1em;color:#a7c7ce;margin-bottom:7px}.selected-detail strong{font-size:1.25rem}.part-measures{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.part-measures span{padding:4px 6px;background:#152630;color:#c7e2e3;font: .68rem Consolas,monospace}
+.workshop-components .choices{gap:7px}.workshop-components .choice{display:grid;grid-template-columns:72px minmax(0,1fr) 18px;align-items:center;gap:13px;padding:7px;text-align:left;background:#1b2732;border-color:#344956;border-radius:6px;min-height:82px}
+.workshop-components .choice[aria-pressed=true]{background:#293c3b;border-color:#c5ed70}.part-thumb{display:grid;place-items:center;width:72px;height:68px;background-color:#111e27;background-image:linear-gradient(#8bc7cd10 1px,transparent 1px),linear-gradient(90deg,#8bc7cd10 1px,transparent 1px);background-size:12px 12px;border:1px solid #3a505b;border-radius:4px}.part-thumb canvas{width:64px;height:64px}.choice-copy strong{font-size:.94rem}.choice-copy small{line-height:1.35;margin-top:4px}.choice-indicator{color:#b5d6d5;font-size:.9rem}.choice[aria-pressed=true] .choice-indicator{color:var(--lime)}
+@media(max-width:760px){.workshop-layout{grid-template-columns:minmax(0,1fr)}.workshop-bench .stage{height:310px}.workshop-components{padding:16px}.workshop-title .btn{font-size:.8rem;padding:10px}.diagram-header{left:15px;right:15px}.diagram-caption{left:15px;bottom:15px}.workshop-components .choice{grid-template-columns:64px minmax(0,1fr) 16px;gap:10px}.part-thumb{width:64px;height:62px}.part-thumb canvas{width:60px;height:60px}.selected-detail{align-items:start;flex-direction:column}.part-measures{justify-content:flex-start}}
+.comparison-note{min-height:1.2em;margin:14px 0 0;color:#afcbd0;font:.73rem Consolas,monospace}.stat-delta{font-style:normal;font-size:.72rem}.stat-delta.up{color:#d2fa65}.stat-delta.down{color:#ff9d8b}

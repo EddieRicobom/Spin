@@ -22,7 +22,7 @@
     $('#record').textContent=wins+' V / '+(total-wins)+' D/E';
     $('#record').title=wins+' vitórias em '+total+' duelos';
   }
-  let page='',slot=1,exploded=false,rot=.8,pitch=.65,drag=null;
+  let page='',slot=1,exploded=false,rot=.8,pitch=.65,drag=null,previewOption=null;
   let arenaId=0,rivalId=1,aim=8,battle=null,pullStart=null,launchText='',last=0,acc=0;
   const rivals=()=>Spin.presets[rivalId], arena=()=>Spin.arenas[arenaId];
   const nr=(v)=>Math.round(Math.max(0,Math.min(100,v)));
@@ -44,9 +44,62 @@
   function home(){
     app.innerHTML='<section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu pião, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
   }
+  function drawPartThumbnail(canvas,b,index){
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    const size=96;canvas.width=size;canvas.height=size;
+    ctx.clearRect(0,0,size,size);
+    if(slot>=6){
+      const accessory=slots[slot].options[index];
+      ctx.strokeStyle=slot===6?'#9bd4e2':accessory.color;ctx.lineWidth=4;
+      ctx.beginPath();
+      if(slot===6){ctx.roundRect(20,28,56,34,9);ctx.moveTo(30,62);ctx.lineTo(24,75);ctx.lineTo(39,75);ctx.lineTo(44,62);ctx.moveTo(28,45);ctx.lineTo(68,45);for(let tooth=0;tooth<accessory.shape;tooth++){const angle=tooth*Math.PI*2/accessory.shape;ctx.moveTo(48+11*Math.cos(angle),45+11*Math.sin(angle));ctx.lineTo(48+16*Math.cos(angle),45+16*Math.sin(angle));}}
+      else {ctx.arc(47,48,21,0,Math.PI*2);ctx.moveTo(47,34);ctx.arc(47,48,14,0,Math.PI*2);ctx.moveTo(68,48);ctx.lineTo(80,48);ctx.lineTo(80,38);}
+      ctx.stroke();return;
+    }
+    const candidate=Spin.copy(b);candidate.parts[slot]=index;
+    const faces=Spin.mesh(candidate).faces.filter(face=>face.slot===slot);
+    const points=faces.flatMap(face=>face.vertices);
+    const zmin=Math.min(...points.map(p=>p[2])),zmax=Math.max(...points.map(p=>p[2]));
+    const part=Spin.slots[slot].options[index],scale=34/Math.max(part.radius,(zmax-zmin)*.7,.15);
+    const project=([x,y,z])=>[48+(x-y)*.72*scale,49+((x+y)*.27-(z-(zmin+zmax)/2)*.85)*scale];
+    faces.map(face=>({face,depth:face.vertices.reduce((n,p)=>n+p[0]+p[1],0)/4}))
+      .sort((a,b)=>a.depth-b.depth).forEach(({face})=>{
+        ctx.beginPath();face.vertices.forEach((p,i)=>{const [x,y]=project(p);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});
+        ctx.closePath();ctx.fillStyle=face.color;ctx.fill();ctx.strokeStyle='rgba(10,17,27,.32)';ctx.lineWidth=.55;ctx.stroke();
+      });
+  }
+  function candidateBuild(index){
+    const candidate=Spin.copy(build());
+    if(slot<6)candidate.parts[slot]=index;
+    else candidate[slot===6?'launcher':'cord']=index;
+    return candidate;
+  }
+  function compareOption(index){
+    if(page!=='oficina')return;
+    previewOption=index;
+    const base=build(), candidate=index===null?base:candidateBuild(index);
+    const statsHost=app.querySelector('.workshop-specs .stats');
+    if(statsHost){
+      const current=Spin.stats(base), values=Spin.stats(candidate);
+      statsHost.innerHTML=labels.map(([key,name])=>{
+        const change=nr(values[key])-nr(current[key]);
+        const delta=change?'<em class="stat-delta '+(change>0?'up':'down')+'">'+(change>0?'+':'')+change+'</em>':'';
+        return '<div class="stat"><small>'+name+' <b>'+nr(values[key])+' '+delta+'</b></small><span class="track"><i style="width:'+nr(values[key])+'%"></i></span></div>';
+      }).join('');
+    }
+    const message=app.querySelector('.comparison-note');
+    if(message)message.textContent=index===null?'Aponte para uma opção para comparar.':'Prévia de '+slots[slot].options[index].name+' · selecione para equipar';
+    const rig=app.querySelector('.workshop-specs .rig');
+    if(rig){const replacement=document.createElement('div');replacement.innerHTML=rigCard(candidate);rig.replaceWith(replacement.firstElementChild);}
+  }
   function workshop(){
+    previewOption=null;
     const b=build(), options=slots[slot].options, sel=slot<6?b.parts[slot]:slot===6?b.launcher:b.cord;
-    app.innerHTML='<div class="titlebar"><div><h1>Oficina</h1><p class="sub">Monte seu conjunto e ajuste o lançamento.</p></div><a class="btn primary" href="#arena">Testar ↗</a></div><div class="split"><section class="bench"><div class="stage inspect"><span class="tag">Arraste para girar</span></div><div class="panel"><div class="pair"><h2>'+b.name+' <small class="readout">'+Spin.stats(b).mass+' g</small></h2>'+button('explode',exploded?'Juntar peças':'Separar peças')+'</div>'+stats(b)+rigCard(b)+'</div></section><section class="panel"><h2>Componentes</h2><div class="slots">'+slots.map((s,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'">'+s.name+'</button>').join('')+'</div><div class="choices">'+options.map((o,i)=>'<button class="choice" data-option="'+i+'" aria-pressed="'+(sel===i)+'">'+o.name+'<small>'+o.note+'</small></button>').join('')+'</div><div class="row separate"><strong>Cor da carenagem</strong><div class="colors">'+Spin.colors.map((c,i)=>'<button data-color="'+i+'" style="--c:'+c+'" aria-label="'+['Violeta','Coral','Ciano','Lima','Rosa'][i]+'" aria-pressed="'+(c===b.color)+'"></button>').join('')+'</div></div></section></div>'+gallery();
+    const selected=options[sel], part=slot<6;
+    const details=part?'<span>'+selected.mass+' g</span><span>'+selected.shape+' faces</span><span>Altura '+selected.height.toFixed(2)+'</span>':'<span>Equipado no lançamento</span>';
+    app.innerHTML='<div class="titlebar workshop-title"><div><p class="workshop-eyebrow">ESTAÇÃO DE MONTAGEM</p><h1>Oficina</h1><p class="sub">Monte seu conjunto e ajuste o lançamento.</p></div><a class="btn primary" href="#arena">Testar na arena ↗</a></div><div class="split workshop-layout"><section class="bench workshop-bench"><div class="stage inspect"><div class="diagram-header"><span>VISTA DO CONJUNTO</span><span>3D / '+(exploded?'EXPLODIDA':'MONTADA')+'</span></div><div class="diagram-cross" aria-hidden="true"></div><div class="diagram-caption"><strong>'+b.name+'</strong><span>'+Spin.stats(b).mass+' g · '+(exploded?'Peças separadas':'Conjunto montado')+'</span></div><span class="tag">Arraste para girar</span></div><div class="panel workshop-specs"><div class="pair"><h2>'+b.name+' <small class="readout">'+Spin.stats(b).mass+' g</small></h2>'+button('explode',exploded?'Juntar peças':'Separar peças')+'</div>'+stats(b)+'<p class="comparison-note" aria-live="polite">Aponte para uma opção para comparar.</p>'+rigCard(b)+'</div></section><section class="panel workshop-components"><div class="components-header"><div><p class="workshop-eyebrow">MONTAGEM</p><h2>Componentes</h2></div><span class="component-count">'+(slot+1)+' / '+slots.length+'</span></div><div class="slots">'+slots.map((s,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'">'+s.name+'</button>').join('')+'</div><div class="selected-detail"><div><small>'+slots[slot].name.toUpperCase()+' EQUIPADO</small><strong>'+selected.name+'</strong></div><div class="part-measures">'+details+'</div></div><div class="choices">'+options.map((o,i)=>'<button class="choice" data-option="'+i+'" aria-pressed="'+(sel===i)+'"><span class="part-thumb"><canvas data-thumbnail="'+i+'" aria-hidden="true"></canvas></span><span class="choice-copy"><strong>'+o.name+'</strong><small>'+o.note+'</small></span><span class="choice-indicator" aria-hidden="true">'+(sel===i?'✓':'↗')+'</span></button>').join('')+'</div><div class="row separate"><strong>Cor da carenagem</strong><div class="colors">'+Spin.colors.map((c,i)=>'<button data-color="'+i+'" style="--c:'+c+'" aria-label="'+['Violeta','Coral','Ciano','Lima','Rosa'][i]+'" aria-pressed="'+(c===b.color)+'"></button>').join('')+'</div></div></section></div>'+gallery();
+    app.querySelectorAll('[data-thumbnail]').forEach(canvas=>drawPartThumbnail(canvas,b,+canvas.dataset.thumbnail));
   }
   function selector(label,id,items,current){
     return '<label class="field">'+label+'<select id="'+id+'">'+items.map((o,i)=>'<option value="'+i+'" '+(i===current?'selected':'')+'>'+o.name+'</option>').join('')+'</select></label>';
@@ -98,6 +151,21 @@
     for(const a of document.querySelectorAll('nav a')){if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
     render();window.scrollTo(0,0);
   }
+  app.addEventListener('pointerover',e=>{
+    const choice=e.target.closest('[data-option]');
+    if(choice&&!choice.contains(e.relatedTarget))compareOption(+choice.dataset.option);
+  });
+  app.addEventListener('pointerout',e=>{
+    const choice=e.target.closest('[data-option]');
+    if(choice&&!choice.contains(e.relatedTarget))compareOption(null);
+  });
+  app.addEventListener('focusin',e=>{
+    const choice=e.target.closest('[data-option]');
+    if(choice)compareOption(+choice.dataset.option);
+  });
+  app.addEventListener('focusout',e=>{
+    if(e.target.closest('[data-option]'))compareOption(null);
+  });
   app.addEventListener('click',e=>{
     const el=e.target.closest('button');if(!el)return;
     const d=el.dataset;
@@ -218,7 +286,7 @@
       const stage=app.querySelector('.stage');
       mountCanvas(stage,previewCanvas);
       if(!drag&&!reduced.matches)rot+=dt*.43;
-      const ready=Spin.previewGL(previewCanvas,build(),rot,page==='oficina'&&exploded?.23:0,page==='oficina'?pitch:.64);
+      const ready=Spin.previewGL(previewCanvas,page==='oficina'&&previewOption!==null?candidateBuild(previewOption):build(),rot,page==='oficina'&&exploded?.23:0,page==='oficina'?pitch:.64);
       graphicsStatus(stage,ready);
     }
     requestAnimationFrame(frame);
