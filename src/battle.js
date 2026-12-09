@@ -2,7 +2,7 @@
 (() => {
   const tau=Math.PI*2;
   Spin.atGate=(angle,arena)=>Math.cos((angle-arena.rotation)*arena.gates)>Math.cos(arena.opening*arena.gates);
-  Spin.floorZ=(arena,x,y)=>.12*(x*x+y*y);
+  Spin.floorZ=(arena,x,y)=>arena.slope*.5*(x*x+y*y);
   function top(build,x,vx,vy,charge) {
     const stats=Spin.stats(build);
     return {build,stats,x,y:0,vx,vy,spin:74+26*charge,lock:100,radius:.10*stats.radius,
@@ -52,7 +52,7 @@
     const chase=.055+grip*.018;
     const edge=Math.max(0,dist-.55);
     const recovering=a.knockback>0?.25:1;
-    const inward=2.8*.24*dist+edge*2.7*activity*recovering;
+    const inward=2.8*arena.slope*dist+edge*2.7*activity*recovering;
     const traction=a.grounded?1:.12;
     const fx=((b.x-a.x)*chase-nx*inward-ny*orbitForce)*traction;
     const fy=((b.y-a.y)*chase-ny*inward+nx*orbitForce)*traction;
@@ -89,10 +89,12 @@
       a.x=nx*(1-a.radius);a.y=ny*(1-a.radius);
     }
   }
-  function hit(a,b,speed){
+  function hit(a,b,speed,drive){
     const factor=a.guard>0?.30:1;
-    a.lock-=speed*(17+b.stats.attack*.22)*(1.45-a.stats.stability*.009)*factor;
-    a.spin=Math.max(0,a.spin-speed*3*(a.stats.damp?.54:1)*factor);
+    // Glancing contact scrubs spin. A committed approach can break a lock.
+    const closingBlow=Math.max(0,speed-.55)*(.20+1.65*drive);
+    a.lock-=closingBlow*(10+b.stats.attack*.23)*(1.45-a.stats.stability*.009)*factor;
+    a.spin=Math.max(0,a.spin-speed*(3.4+1.8*drive)*(a.stats.damp?.54:1)*factor);
   }
   function loss(t){
     if(Math.hypot(t.x,t.y)>1.05)return 'Saída da arena';
@@ -120,7 +122,11 @@
       if(speed>0){
         const ma=a.stats.mass*(1+a.stats.defense/200)*(a.guard>0?1.7:1);
         const mb=b.stats.mass*(1+b.stats.defense/200)*(b.guard>0?1.7:1);
-        const j=(1.58+.15*(a.stats.spring+b.stats.spring))*speed/(1/ma+1/mb);
+        const approachA=Math.max(0,a.vx*nx+a.vy*ny)*ma;
+        const approachB=Math.max(0,-b.vx*nx-b.vy*ny)*mb;
+        const driveA=approachA/(approachA+approachB);
+        const restitution=1.58+.15*(a.stats.spring+b.stats.spring)+.30*Math.abs(2*driveA-1);
+        const j=restitution*speed/(1/ma+1/mb);
         a.vx-=nx*j/ma;a.vy-=ny*j/ma;b.vx+=nx*j/mb;b.vy+=ny*j/mb;
         if(speed>.35){
           a.knockback=.45;b.knockback=.45;
@@ -133,7 +139,7 @@
         if(m.contact===0 && speed>.11){
           const guarded={player:a.guard>0,cpu:b.guard>0};
           const before={player:a.lock,cpu:b.lock};
-          hit(a,b,speed);hit(b,a,speed);m.hits++;m.contact=.16;m.flash=.23;
+          hit(a,b,speed,1-driveA);hit(b,a,speed,driveA);m.hits++;m.contact=.16;m.flash=.23;
           m.impact={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2+.06};
           record(m,'impact',{x:m.impact.x,y:m.impact.y,z:m.impact.z,intensity:speed,guarded,
             damage:{player:before.player-a.lock,cpu:before.cpu-b.lock}});

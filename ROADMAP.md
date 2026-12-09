@@ -105,3 +105,16 @@ Na entrega, marque o ID neste arquivo com o commit e a evidência do aceite. Se 
 ## Validação da arena WebGL
 
 Na oficina, altere um anel e separe as seis peças. Na arena, prepare a puxada e observe a corda recolher. Durante o duelo, use a guarda antes de um choque e compare a iluminação ciano da defesa com a luz quente de um impacto aberto. Confira a transição para câmera lenta, o pouso das peças no desmonte e a revanche. Refaça em viewport estreita e com movimento reduzido.
+
+## B4 · Balanceamento dos impactos
+
+Matriz de 540 duelos com os três presets em ambos os lados, os dois estádios, ângulos −48°, −20°, 8°, 35° e 52°, forças 0,68 e 1 e três estratégias. A simulação usa 120 passos por segundo. As estratégias são observar, impulsionar no passo 80 de cada ciclo de 300 ou usar guarda quando a distância cai abaixo de 0,32.
+
+| Resultado | Antes | Após ajuste direcional |
+|---|---:|---:|
+| Empate | 164 | 28 |
+| Desmonte | 337 | 158 |
+| Fim de giro | 29 | 283 |
+| Saída | 10 | 71 |
+
+A duração média passou de 9,4 para 15,3 segundos. O próximo teste de B4 deve comparar as estratégias por montagem e colher relatos de jogadores sobre quando usar a guarda.
