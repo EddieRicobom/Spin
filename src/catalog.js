@@ -39,6 +39,32 @@ Spin.slots = [
     {name:'Patim', shape:6, radius:.21, height:.14, mass:3, grip:3, speed:1, note:'Seis faces e tração média-alta mantêm órbitas rápidas com gasto de giro moderado.'},
     {name:'Pivô', shape:8, radius:.10, height:.22, mass:4, grip:1.4, lock:2, note:'A ponta estreita conserva giro e reforça a trava. O peso extra reduz a arrancada.'}]}
 ];
+
+const newNames=[
+ ['Nexo','Prisma','Vórtice','Titã','Fagulha','Coroa','Ónix','Pulso','Íris','Baluarte'],
+ ['Falcão','Vendaval','Impacto','Serra','Escudo','Raio','Cometa','Maré','Turbina','Colosso'],
+ ['Aro','Âncora','Meteoro','Radial','Satélite','Gravidade','Dínamo','Eclipse','Roda','Núcleo de Ferro'],
+ ['Engate','Mola Dupla','Trava X','Colchão','Ressalto','Gatilho','Firmeza','Pistão','Absorvedor','Ferrolho'],
+ ['Baixo','Pináculo','Flecha','Coluna','Pilar','Veloz','Peso','Haste','Dardo','Forte'],
+ ['Ponta Fina','Turbo','Disco','Rolante','Ferro','Sola','Orbe','Espinho','Patinador','Estável']
+];
+Spin.slots.forEach((slot,category)=>{
+  newNames[category].forEach((name,i)=>{
+    const base=slot.options[i%slot.options.length];
+    const variation=(i%5)-2;
+    const part={...base,name,shape:category===1?2+(i%9):3+(i%12),
+      radius:+(base.radius*(1+variation*.035)).toFixed(3),
+      height:+(base.height*(1+((i*3)%5-2)*.045)).toFixed(3),
+      mass:Math.max(1,base.mass+((i*7)%5)-2)};
+    if(category===0||category===4){part.lock=(i%4);part.speed=(i+1)%3;part.strike=i%3;}
+    if(category===1){part.strike=1+i%5;part.lock=i%3;part.smooth=false;}
+    if(category===2){part.speed=i%3;part.lock=(i+1)%3;}
+    if(category===3){part.spring=i%3===0?1:0;part.damp=i%3===1?1:0;part.lock=i%4;}
+    if(category===5){part.grip=1+(i%7)*.5;part.speed=i%3;part.lock=(i+1)%3;}
+    part.note='Massa '+part.mass+' g · perfil '+part.shape+' faces · '+(part.speed?'mobilidade '+part.speed+' · ':'')+(part.lock?'trava '+part.lock+' · ':'')+(part.strike?'ataque '+part.strike+' · ':'')+(part.grip?'tração '+part.grip:'');
+    slot.options.push(part);
+  });
+});
 Spin.colors = ['#9c68ff','#ff785d','#50ccda','#c5ef49','#f277b6'];
 Spin.presets = [
   {name:'Véspera', parts:[0,0,0,1,0,0], color:Spin.colors[0]},

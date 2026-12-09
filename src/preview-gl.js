@@ -66,18 +66,22 @@
     return {gl,uniforms,buffer,mesh:null,count:0};
   }
 
-  function pack(mesh) {
+  function pack(mesh, onlySlot=null) {
     const data=[];
     function push(xyz,normal,rgb,slot){data.push(...xyz,...normal,...rgb,slot);}
-    for(const face of mesh.faces) {
+    const selected=onlySlot===null?mesh.faces:mesh.faces.filter(face=>face.slot===onlySlot);
+    const zValues=selected.flatMap(face=>face.vertices.map(v=>v[2]));
+    const center=onlySlot===null?mesh.height*.52:(Math.min(...zValues)+Math.max(...zValues))/2;
+    for(const face of selected) {
       const color=parseInt(face.color.slice(1),16);
       const rgb=[(color>>16)&255,(color>>8)&255,color&255].map(value=>value/255);
       for(const index of [0,1,2,0,2,3]){
         const [x,y,z]=face.vertices[index];
-        push([x,y,z-mesh.height*.52],face.normal,rgb,face.slot);
+        push([x,y,z-center],face.normal,rgb,face.slot);
       }
     }
     // A stepped turntable catches the silhouette and provides a fixed horizon.
+    if(onlySlot!==null)return new Float32Array(data);
     const floor=-mesh.height*.52-.03;
     const rings=[[0,floor,[.16,.17,.24]],[1.05,floor,[.16,.17,.24]],
       [1.067,floor,[.48,.52,.62]],[1.13,floor,[.22,.24,.34]],[1.16,floor-.035,[.35,.37,.47]],
@@ -92,7 +96,7 @@
     return new Float32Array(data);
   }
 
-  Spin.previewGL=function(canvas,build,rotation,explosion=0,pitch=.65){
+  Spin.previewGL=function(canvas,build,rotation,explosion=0,pitch=.65,onlySlot=null){
     if(!galleries.has(canvas)){
       canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();galleries.set(canvas,null);});
       canvas.addEventListener('webglcontextrestored',()=>galleries.set(canvas,studio(canvas)));
@@ -107,15 +111,15 @@
     if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;}
     const {gl,uniforms}=state;
     const mesh=Spin.mesh(build);
-    if(state.mesh!==mesh){
-      const vertices=pack(mesh);
+    if(state.mesh!==mesh||state.onlySlot!==onlySlot){
+      const vertices=pack(mesh,onlySlot);
       gl.bindBuffer(gl.ARRAY_BUFFER,state.buffer);
       gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-      state.mesh=mesh;state.count=vertices.length/10;
+      state.mesh=mesh;state.onlySlot=onlySlot;state.count=vertices.length/10;
     }
     gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(uniforms.aspect,w/h);
-    gl.uniform1f(uniforms.distanceToEye,(3.55+explosion*5.2)*Math.max(1,h/w));
+    gl.uniform1f(uniforms.distanceToEye,(onlySlot===null?3.55+explosion*5.2:2.8)*Math.max(1,h/w));
     gl.uniform1f(uniforms.spread,explosion);
     gl.uniform2f(uniforms.orbit,Math.cos(rotation),Math.sin(rotation));
     gl.uniform2f(uniforms.tilt,Math.cos(pitch),Math.sin(pitch));

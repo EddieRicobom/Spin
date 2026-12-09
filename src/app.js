@@ -12,6 +12,38 @@
     if(validIndex(b.cord,Spin.cords))out.cord=b.cord;
     return out;
   });
+  const shuffled=items=>{
+    const result=[...items];
+    for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}
+    return result;
+  };
+  const unlocked=Spin.slots.map((entry,i)=>{
+    const saved=save.unlocked?.[i];
+    if(Array.isArray(saved)){
+      const values=[...new Set(saved.filter(value=>validIndex(value,entry.options)))];
+      for(const build of builds)if(!values.includes(build.parts[i]))values.push(build.parts[i]);
+      return values;
+    }
+    // Existing equipped parts remain usable; fill the initial collection to three.
+    const equipped=save.builds?Array.from(new Set(builds.map(b=>b.parts[i]))):[];
+    const pool=shuffled(entry.options.map((_,index)=>index).filter(index=>!equipped.includes(index)));
+    const initial=equipped.concat(pool.slice(0,Math.max(0,3-equipped.length)));
+    if(!save.builds)for(const build of builds)build.parts[i]=initial[Math.floor(Math.random()*initial.length)];
+    return initial;
+  });
+  const validPrize=p=>p&&validIndex(p.slot,Spin.slots)&&validIndex(p.index,Spin.slots[p.slot].options)&&!unlocked[p.slot].includes(p.index);
+  let prizes=Array.isArray(save.prizes)?save.prizes.filter(validPrize).slice(0,3):[];
+  function makePrizes(){
+    const remaining=Spin.slots.flatMap((slot,category)=>slot.options.map((_,index)=>({slot:category,index})).filter(p=>!unlocked[category].includes(p.index)));
+    prizes=shuffled(remaining).slice(0,3);
+  }
+  function prizeMarkup(){
+    if(!prizes.length)return '';
+    return '<section class="prize-panel"><h2>Escolha sua recompensa</h2><p>Uma vitória, uma peça nova para sua coleção.</p><div class="prize-list">'+prizes.map((p,i)=>{
+      const part=Spin.slots[p.slot].options[p.index];
+      return '<button class="prize-card" data-prize="'+i+'"><canvas data-prize-preview="'+i+'" aria-hidden="true"></canvas><span><small>'+Spin.slots[p.slot].name+'</small><strong>'+part.name+'</strong><small>'+part.note+'</small></span></button>';
+    }).join('')+'</div></section>';
+  }
   let active=validIndex(save.active,builds)?save.active:0;
   let wins=Number.isSafeInteger(save.wins)&&save.wins>=0?save.wins:0;
   let total=Number.isSafeInteger(save.total)&&save.total>=wins?save.total:wins;
@@ -19,7 +51,7 @@
   let muted=save.muted===true, release=null;
   Spin.audio.setMuted(muted);
   function persist(){
-    try{localStorage.setItem(key,JSON.stringify({builds,active,wins,total,muted}));}catch{}
+    try{localStorage.setItem(key,JSON.stringify({builds,active,wins,total,muted,unlocked,prizes}));}catch{}
     $('#record').textContent=wins+' V / '+(total-wins)+' D/E';
     $('#record').title=wins+' vitórias em '+total+' duelos';
   }
@@ -79,6 +111,7 @@
         battle.result={...state.result,winner:state.result.winner==='player'?'cpu':state.result.winner==='cpu'?'player':'draw'};
         const loser=state.finalEvent?.loser;
         battle.finalEvent={...state.finalEvent,loser:loser==='player'?'cpu':loser==='cpu'?'player':loser};
+        if(battle.result.winner==='player'&&!prizes.length){makePrizes();persist();}
         arenaPage();
       }
     }
@@ -170,7 +203,7 @@
     const b=build(), options=slots[slot].options, sel=slot<6?b.parts[slot]:slot===6?b.launcher:b.cord;
     const selected=options[sel], part=slot<6;
     const details=part?'<span>'+selected.mass+' g</span><span>'+selected.shape+' faces</span><span>Altura '+selected.height.toFixed(2)+'</span>':'<span>Equipado no lançamento</span>';
-    app.innerHTML='<div class="titlebar workshop-title"><div><p class="workshop-eyebrow">ESTAÇÃO DE MONTAGEM</p><h1>Oficina</h1><p class="sub">Monte seu conjunto e ajuste o lançamento.</p></div><a class="btn primary" href="#arena">Testar na arena ↗</a></div><div class="split workshop-layout"><section class="bench workshop-bench"><div class="stage inspect"><div class="diagram-header"><span>VISTA DO CONJUNTO</span><span>3D / '+(exploded?'EXPLODIDA':'MONTADA')+'</span></div><div class="diagram-cross" aria-hidden="true"></div><div class="diagram-caption"><strong>'+b.name+'</strong><span>'+Spin.stats(b).mass+' g · '+(exploded?'Peças separadas':'Conjunto montado')+'</span></div><span class="tag">Arraste para girar</span></div><div class="panel workshop-specs"><div class="pair"><h2>'+b.name+' <small class="readout">'+Spin.stats(b).mass+' g</small></h2>'+button('explode',exploded?'Juntar peças':'Separar peças')+'</div>'+stats(b)+'<p class="comparison-note" aria-live="polite">Aponte para uma opção para comparar.</p>'+rigCard(b)+'</div></section><section class="panel workshop-components"><div class="components-header"><div><p class="workshop-eyebrow">MONTAGEM</p><h2>Componentes</h2></div><span class="component-count">'+(slot+1)+' / '+slots.length+'</span></div><div class="slots">'+slots.map((s,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'">'+s.name+'</button>').join('')+'</div><div class="selected-detail"><div><small>'+slots[slot].name.toUpperCase()+' EQUIPADO</small><strong>'+selected.name+'</strong></div><div class="part-measures">'+details+'</div></div><div class="choices">'+options.map((o,i)=>'<button class="choice" data-option="'+i+'" aria-pressed="'+(sel===i)+'"><span class="part-thumb"><canvas data-thumbnail="'+i+'" aria-hidden="true"></canvas></span><span class="choice-copy"><strong>'+o.name+'</strong><small>'+o.note+'</small></span><span class="choice-indicator" aria-hidden="true">'+(sel===i?'✓':'↗')+'</span></button>').join('')+'</div><div class="row separate"><strong>Cor da carenagem</strong><div class="colors">'+Spin.colors.map((c,i)=>'<button data-color="'+i+'" style="--c:'+c+'" aria-label="'+['Violeta','Coral','Ciano','Lima','Rosa'][i]+'" aria-pressed="'+(c===b.color)+'"></button>').join('')+'</div></div></section></div>'+gallery();
+    app.innerHTML='<div class="titlebar workshop-title"><div><p class="workshop-eyebrow">ESTAÇÃO DE MONTAGEM</p><h1>Oficina</h1><p class="sub">Monte seu conjunto e ajuste o lançamento.</p></div><a class="btn primary" href="#arena">Testar na arena ↗</a></div><div class="split workshop-layout"><section class="bench workshop-bench"><div class="stage inspect"><div class="diagram-header"><span>VISTA DO CONJUNTO</span><span>3D / '+(exploded?'EXPLODIDA':'MONTADA')+'</span></div><div class="diagram-cross" aria-hidden="true"></div><div class="diagram-caption"><strong>'+b.name+'</strong><span>'+Spin.stats(b).mass+' g · '+(exploded?'Peças separadas':'Conjunto montado')+'</span></div><span class="tag">Arraste para girar</span></div><div class="panel workshop-specs"><div class="pair"><h2>'+b.name+' <small class="readout">'+Spin.stats(b).mass+' g</small></h2>'+button('explode',exploded?'Juntar peças':'Separar peças')+'</div>'+stats(b)+'<p class="comparison-note" aria-live="polite">Aponte para uma opção para comparar.</p>'+rigCard(b)+'</div></section><section class="panel workshop-components"><div class="components-header"><div><p class="workshop-eyebrow">MONTAGEM</p><h2>Componentes</h2></div><span class="component-count">'+(slot+1)+' / '+slots.length+'</span></div><div class="slots">'+slots.map((s,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'">'+s.name+'</button>').join('')+'</div><div class="selected-detail"><div><small>'+slots[slot].name.toUpperCase()+' EQUIPADO</small><strong>'+selected.name+'</strong></div><div class="part-measures">'+details+'</div></div><div class="choices">'+options.map((o,i)=>({o,i})).sort((a,b)=>slot<6?Number(unlocked[slot].includes(b.i))-Number(unlocked[slot].includes(a.i)):0).map(({o,i})=>'<button class="choice" '+(slot<6&&!unlocked[slot].includes(i)?'disabled ':'')+'data-option="'+i+'" aria-pressed="'+(sel===i)+'"><span class="part-thumb"><canvas data-thumbnail="'+i+'" aria-hidden="true"></canvas></span><span class="choice-copy"><strong>'+o.name+'</strong><small>'+(slot<6&&!unlocked[slot].includes(i)?'Bloqueada · ganhe duelos para desbloquear':'Disponível · '+o.note)+'</small></span><span class="choice-indicator" aria-hidden="true">'+(sel===i?'✓':'↗')+'</span></button>').join('')+'</div><div class="row separate"><strong>Cor da carenagem</strong><div class="colors">'+Spin.colors.map((c,i)=>'<button data-color="'+i+'" style="--c:'+c+'" aria-label="'+['Violeta','Coral','Ciano','Lima','Rosa'][i]+'" aria-pressed="'+(c===b.color)+'"></button>').join('')+'</div></div></section></div>'+gallery();
     const stage=app.querySelector('.workshop-bench .stage');
     stage.insertAdjacentHTML('beforeend','<div class="mobile-workshop-stats stats">'+app.querySelector('.workshop-specs .stats').innerHTML+'</div>');
     const f=Spin.beastOf(b);
@@ -195,9 +228,10 @@
       '<p class="launch-rig">'+rig.launcher.name+' · '+rig.cord.name+'</p>'+settings+'</div>';
     const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2. A esquiva custa 4 de giro e recarrega em 2,4 s.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+button('dodge','Esquiva · E')+button('beast','Invocar '+Spin.beastOf(b).name)+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
-    const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
+    const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>'+prizeMarkup():'';
     const lobby='<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
     app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Spin lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
+    if(!battle&&prizes.length)app.insertAdjacentHTML('beforeend',prizeMarkup());
     hud();
   }
   function hud(){
@@ -224,6 +258,7 @@
   }
   function launch(){
     if(page!=='arena'||battle||release||!arenaReady)return;
+    if(prizes.length){document.querySelector('.prize-panel')?.scrollIntoView({behavior:'smooth'});return;}
     Spin.audio.unlock();
     if(pullStart===null){Spin.audio.play('pull');pullStart=performance.now();arenaPage();return;}
     const p=Spin.pull(build(),(performance.now()-pullStart)/1000,aim);
@@ -270,9 +305,13 @@
     if(d.do==='sound'){muted=!muted;Spin.audio.setMuted(muted);if(!muted){Spin.audio.unlock();Spin.audio.play('pull');}persist();el.textContent=muted?'Som desligado':'Som ligado';el.setAttribute('aria-pressed',String(!muted));}
     else if(d.build!==undefined){active=+d.build;persist();render();}
     else if(d.slot!==undefined){slot=+d.slot;workshop();$('[data-slot="'+slot+'"]').focus();}
-    else if(d.option!==undefined){const b=build();if(slot<6)b.parts[slot]=+d.option;else b[slot===6?'launcher':'cord']=+d.option;persist();workshop();$('[data-option="'+d.option+'"]').focus();}
+    else if(d.option!==undefined){const b=build();if(slot<6){if(!unlocked[slot].includes(+d.option))return;b.parts[slot]=+d.option;}else b[slot===6?'launcher':'cord']=+d.option;persist();workshop();$('[data-option="'+d.option+'"]').focus();}
     else if(d.color!==undefined){build().color=Spin.colors[+d.color];persist();workshop();$('[data-color="'+d.color+'"]').focus();}
     else if(d.do==='explode'){exploded=!exploded;workshop();$('[data-do="explode"]').focus();}
+    else if(d.prize!==undefined){
+      const prize=prizes[+d.prize];if(!validPrize(prize))return;
+      unlocked[prize.slot].push(prize.index);prizes=[];persist();render();
+    }
     else if(d.do==='online-host')createOnline(true);
     else if(d.do==='online-join')createOnline(false);
     else if(d.do==='online-close'){closeOnline();arenaPage();}
@@ -364,7 +403,7 @@
         if(online&&online.host&&(now-lastSync>50||battle.result)){online.send({type:'state',state:snapshotOnline(battle)});lastSync=now;}
         if(battle.result){
           Spin.audio.play('finish',battle.result.reason);
-          total++;if(battle.result.winner==='player')wins++;persist();
+          total++;if(battle.result.winner==='player'){wins++;if(!prizes.length)makePrizes();}persist();
           if(!reduced.matches && battle.history?.length>1){
             battle.cinematic={elapsed:0,duration:5.2,result:battle.result};
           }
@@ -404,13 +443,20 @@
       arenaReady=Spin.drawArenaGL(stadiumCanvas,view,arena(),build(),rivals(),!!launchPose,launchPose);
       graphicsStatus(board,arenaReady);
       const pullButton=$('[data-do="pull"]');
-      if(pullButton)pullButton.disabled=!arenaReady;
+      if(pullButton){pullButton.disabled=!arenaReady||prizes.length>0;if(prizes.length)pullButton.textContent='Escolha sua recompensa primeiro';}
     }else{
       const stage=app.querySelector('.stage');
       mountCanvas(stage,previewCanvas);
       if(!drag&&!reduced.matches)rot+=dt*.43;
       const ready=Spin.previewGL(previewCanvas,page==='oficina'&&previewOption!==null?candidateBuild(previewOption):build(),rot,page==='oficina'&&exploded?.23:0,page==='oficina'?pitch:.64);
       graphicsStatus(stage,ready);
+    }
+    if(prizes.length){
+      document.querySelectorAll('[data-prize-preview]').forEach(canvas=>{
+        const prize=prizes[+canvas.dataset.prizePreview];if(!prize)return;
+        const candidate=Spin.copy(build());candidate.parts[prize.slot]=prize.index;
+        Spin.previewGL(canvas,candidate,reduced.matches?.6:now*.0004,0,.68,prize.slot);
+      });
     }
     requestAnimationFrame(frame);
   }
