@@ -12,7 +12,7 @@ Spin.slots = [
     {name:'Bastião', shape:8, radius:.98, height:.24, mass:16, lock:3, note:'Oito ombros largos absorvem golpes.'},
     {name:'Foice', shape:5, radius:1.06, height:.18, mass:11, strike:2, speed:2, note:'Cinco pás longas alcançam o rival mais cedo.'},
     {name:'Martelo', shape:2, radius:1.08, height:.25, mass:17, strike:5, note:'Dois ressaltos pesados têm alcance e impacto altos. A massa atrasa a arrancada.'},
-    {name:'Escama', shape:7, radius:.90, height:.20, mass:10, lock:2, note:'Sete escamas curtas protegem a trava e deixam o pião leve, com alcance menor.'},
+    {name:'Escama', shape:7, radius:.90, height:.20, mass:10, lock:2, note:'Sete escamas curtas protegem a trava e deixam o Spin leve, com alcance menor.'},
     {name:'Liso', shape:32, smooth:true, radius:1, height:.22, mass:13, strike:4, note:'Aro contínuo com a mesma massa e alcance da Garra. A borda arredondada desliza no contato.'}]},
   { id:'disc', name:'Disco de peso', options:[
     {name:'Órbita', shape:12, radius:.88, height:.13, mass:12, note:'Peso na borda prolonga o giro.'},
@@ -55,7 +55,7 @@ Spin.stats = function(build) {
     grip:parts[5].grip, spring:sum('spring'), damp:sum('damp'), radius:parts[1].radius};
 };
 Spin.arenas = [
-  {name:'Caldeira', gates:2, opening:.24, slope:.24, rotation:0, note:'Duas saídas opostas. O piso inclinado traz os piões para o centro.'},
+  {name:'Caldeira', gates:2, opening:.24, slope:.24, rotation:0, note:'Duas saídas opostas. O piso inclinado traz os Spins para o centro.'},
   {name:'Tridente', gates:3, opening:.32, slope:.15, rotation:-.5, note:'Três saídas largas e piso mais plano. Cuidado com o recuo.'}
 ];
 // Angular line engravings in a shared 32-unit die.

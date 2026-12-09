@@ -112,7 +112,7 @@
     return '<div class="section-title"><h2>Minha garagem</h2><small>Escolha seu conjunto</small></div><div class="squad">'+builds.map((b,i)=>'<button class="preset" data-build="'+i+'" aria-pressed="'+(i===active)+'"><span class="gem" style="--c:'+b.color+'">'+['✦','⬢','✧'][i]+'</span><span>'+b.name+'<small>'+Spin.slots[1].options[b.parts[1]].name+' / '+Spin.slots[5].options[b.parts[5]].name+'</small></span></button>').join('')+'</div>';
   }
   function home(){
-    app.innerHTML='<section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu pião, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
+    app.innerHTML='<section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu Spin, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
   }
   function drawPartThumbnail(canvas,b,index){
     const ctx=canvas.getContext('2d');
@@ -197,7 +197,7 @@
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
     const lobby='<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
-    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
+    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Spin lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
     hud();
   }
   function hud(){
@@ -206,7 +206,7 @@
       $('#'+id).style.width=(t?nr(100*t.spin/t.launchSpin):100)+'%';
       $('#'+id+'Text').textContent=t?Math.round(t.spin)+' giro · '+nr(t.lock)+' trava':'Pronto';
     }
-    $('#roundInfo').textContent=battle?'Tempo '+battle.time.toFixed(1)+' s  /  Impactos '+battle.hits:'Seu pião tem o contorno verde.';
+    $('#roundInfo').textContent=battle?'Tempo '+battle.time.toFixed(1)+' s  /  Impactos '+battle.hits:'Seu Spin tem o contorno verde.';
     const summon=$('[data-do="beast"]');
     if(summon&&battle){
       summon.disabled=battle.beastUsed||battle.time<3;
@@ -328,7 +328,7 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const stadiumCanvas=document.createElement('canvas');
   const previewCanvas=document.createElement('canvas');
-  previewCanvas.setAttribute('aria-label','Modelo 3D do pião equipado');
+  previewCanvas.setAttribute('aria-label','Modelo 3D do Spin equipado');
   let arenaReady=false;
   function mountCanvas(host,canvas){
     if(canvas.parentNode!==host)host.prepend(canvas);
