@@ -16,6 +16,15 @@
     const offset=Math.sin(angle*Math.PI/180)*.085;
     const center=[spawnX+offset*(1-drop),0,restingZ+.22*(1-drop)];
     renderer.top(build,center,topRadius,reduced.matches?.6:fraction*9+release*14);
+    // Aim ticks follow the chosen launch angle. Their spacing opens on release.
+    const heading=angle*Math.PI/180,dx=Math.cos(heading),dy=Math.sin(heading);
+    for(let tick=0;tick<5;tick++){
+      const along=.14+tick*(.045+.025*release);
+      const x=spawnX+dx*along,y=dy*along,z=Spin.floorZ(renderer.arena,x,y)+.009;
+      const tip=[x+dx*.016,y+dy*.016,z];
+      const tint=tick/5<fraction?cord.color:'#526578';
+      for(const sign of [-1,1])renderer.segment(tip,[x-sign*dy*.013,y+sign*dx*.013,z],.0025,tint);
+    }
     // Retract vertically, above the lip, then remove the hardware from the shot.
     if(release>=.97)return;
     const lift=reduced.matches?0:release*release*.44;

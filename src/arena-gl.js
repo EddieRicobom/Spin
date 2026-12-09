@@ -24,6 +24,17 @@
       for(const p of [points[0],points[j],points[j+1]])out.push(...p,...n,...col,glow);
     }
   }
+  // Flat segmented ribbons hug the bowl, including near its raised lip.
+  function floorWave(out,arena,x,y,r,width,turn,color,segments=36){
+    function point(angle,radius){
+      const px=x+radius*Math.cos(angle),py=y+radius*Math.sin(angle);
+      return [px,py,floorHeight(arena,px,py)+.005];
+    }
+    for(let i=0;i<segments;i++){
+      const a=turn+TAU*i/segments,b=a+TAU*.86/segments;
+      face(out,[point(a,r),point(b,r),point(b,r+width),point(a,r+width)],color,.92);
+    }
+  }
   function tube(out,a,b,radius,sides,color,glow=0) {
     const axis=unit(sub(b,a));
     const right=unit(cross(axis,Math.abs(axis[2])>.8?[1,0,0]:[0,0,1]));
@@ -310,6 +321,7 @@
       cylinder:(p,r,height,sides,color)=>tube(graphics,[p[0],p[1],p[2]-height/2],[p[0],p[1],p[2]+height/2],r,sides,color),
       top:(...args)=>topDraws.push(args)
     };
+    const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     units.forEach((t,i)=>{
       if(i===0&&(hidePlayer||launch))return;
       const foot=floorHeight(arena,t.x,t.y), size=.10;
@@ -361,7 +373,30 @@
           face(graphics,[a,b,[tx,ty,floorHeight(arena,tx,ty)+.012]],col,.6);
         }
       }
+      // Connect recent positions so a dodge visibly bends its trail.
+      const actor=i?'cpu':'player';
+      if(battle&&!calm&&!cinema&&(t.dodgeTime>0||t.cooldown>1.85)){
+        let head=[t.x,t.y,baseZ+.045];
+        for(let k=battle.history.length-1;k>=0&&battle.time-battle.history[k].time<.22;k-=3){
+          const past=battle.history[k][actor],tail=[past.x,past.y,past.z+.045];
+          const side=unit([tail[1]-head[1],head[0]-tail[0],0]);
+          const width=.022*(1-(battle.time-battle.history[k].time)/.22);
+          const edge=(p,sign)=>[p[0]+side[0]*width*sign,p[1]+side[1]*width*sign,p[2]];
+          face(graphics,[edge(head,1),edge(head,-1),edge(tail,-1),edge(tail,1)],col,.95);
+          head=tail;
+        }
+      }
+      if(t.guard>0){
+        for(let k=0;k<6;k++){
+          const a=TAU*k/6+(calm?0:clock*.6),r=.125;
+          const shield=(angle,z)=>[t.x+r*Math.cos(angle),t.y+r*Math.sin(angle),baseZ+z];
+          face(graphics,[shield(a-.21,.065),shield(a,.042),shield(a+.21,.065),shield(a,.105)],'#4395a9',.48);
+        }
+      }
       const eliminated=battle?.result && (battle.finalEvent.loser==='both'||battle.finalEvent.loser===(i?'cpu':'player'));
+      if(eliminated&&cinema&&!calm&&burst>0&&burst<.85){
+        floorWave(graphics,arena,t.x,t.y,.12+burst*.4,.018*(1-burst),0,'#ffc68e');
+      }
       const broken=eliminated && t.lock<=0;
       const settle=eliminated?(cinema?burst:1):0;
       const tip=eliminated && !broken && t.spin<=0?settle*.98:0;
@@ -370,6 +405,7 @@
     });
     if(hit && phase<1){
       const {x,y,z}=hit;
+      if(!calm&&force>.2)floorWave(graphics,arena,x,y,.02+phase*(.1+.21*force),.014*(1-phase),hit.bearing||0,guarded?'#7ff4ff':'#ffba65');
       const count=4+Math.round(force*15),axis=hit.bearing??0;
       if(guarded||force>.65){
         const r=.022+phase*(guarded?.15:.24);
@@ -387,8 +423,15 @@
       }
     }
     if(aura>0){
-      const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduced=calm;
       const t=reduced?.5:elapsed;
+      // Project the engraved beast above its own top throughout the invocation.
+      const radius=.14*aura, carrier=caster.z+.30;
+      const project=([x,y])=>[caster.x+(x-16)*radius/16,caster.y,carrier+(16-y)*radius/16];
+      for(let k=1;k<beast.points.length;k++){
+        tube(graphics,project(beast.points[k-1]),project(beast.points[k]),.0035*aura,4,beast.color,1);
+      }
+      floorWave(graphics,arena,caster.x,caster.y,.19+.06*(reduced?0:(t*.65)%1),.008*aura,t*.3,beast.color,24);
       for(let i=0;i<(reduced?8:32);i++){
         const phase=(t*.7+i*.618)%1;
         const angle=i*2.4+t*.8;
