@@ -1,0 +1,10 @@
+{
+  "name": "spin-arena",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arena de piões 3D para navegador",
+  "scripts": {
+    "test": "node tests/contact.cjs && node tests/scenarios.cjs && node tests/balance.cjs",
+    "smoke": "node tests/smoke.cjs"
+  }
+}
