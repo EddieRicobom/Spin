@@ -10,9 +10,9 @@ Jogo de duelos de piões em 3D para navegador. Monte um conjunto com seis peças
 2. Na oficina, alterne entre núcleo, anel, disco, mecanismo, eixo e ponta. Arraste o modelo para inspecioná-lo ou use **Separar peças**. Passar o mouse ou o foco por uma opção mostra a diferença de atributos antes de equipar. As mudanças ficam salvas no navegador.
 3. São 91 peças nos seis encaixes. No começo, três estão liberadas em cada encaixe; as demais entram na coleção pelas vitórias. Escolha também entre quatro lançadores e quatro cordas. **Torque + Chicote** dá a maior força e exige precisão. **Mira + Longa** oferece uma janela maior e desvio pequeno.
 4. Defina a **Fera Bit** no núcleo: são doze símbolos com elementos e efeitos próprios. No duelo, ela pode ser invocada uma vez, depois dos primeiros três segundos.
-5. Entre na arena, escolha estádio, adversário e ângulo. Clique em **Preparar puxada** e depois em **Soltar corda** quando o marcador entrar na faixa verde. A corda acompanha a puxada e o pião cai do lançador para a arena. O botão de som guarda sua preferência para o próximo duelo. As peças do rival são sorteadas a cada duelo.
-6. Use **Impulso** ou Espaço (5 de giro) para investir contra o adversário, **Guarda** ou G (2 de giro) para amortecer um choque e **Esquiva** ou E (4 de giro) para cortar de lado antes do contato. A esquiva recarrega em 2,4 s. Nenhum comando gasta trava: ela só cai com impactos e Feras Bit. O contorno verde identifica seu pião. As aberturas em coral são saídas.
-7. A rodada acaba por saída, desmonte ou fim do giro. O replay aproxima a câmera da queda e, no desmonte, as seis peças se separam. Dois piões eliminados no mesmo passo empatam. Após a vitória, escolha uma das peças oferecidas para desbloquear. Use **Jogar de novo** para outra puxada.
+5. Entre na arena, escolha estádio, adversário e ângulo. Clique em **Preparar puxada** e depois em **Soltar corda** quando o marcador entrar na faixa verde. A corda acompanha a puxada e o pião cai do lançador para a arena. O botão de som guarda sua preferência para o próximo duelo. As peças do rival são sorteadas a cada duelo; Véspera, Muralha e Órbita têm perfis de IA diferentes.
+6. Use **Impulso** ou Espaço (3 de giro) para investir contra o adversário, **Guarda** ou G (2 de giro) para amortecer um choque e **Esquiva** ou E (4 de giro) para cortar de lado antes do contato. A esquiva recarrega em 2,4 s. Use **Fera** ou F para invocar a Fera Bit uma vez. Nenhum comando gasta trava: ela só cai com impactos e Feras Bit. O contorno verde identifica seu pião. As aberturas em coral são saídas.
+7. A rodada acaba por saída, desmonte, fim do giro ou tempo esgotado em 75 s. O replay aproxima a câmera da queda e, no desmonte, as seis peças se separam. Dois piões eliminados no mesmo passo empatam. O resultado mostra o lance decisivo, o giro gasto em comandos e os impactos. Após a vitória, escolha uma das peças oferecidas para desbloquear. Use **Jogar de novo** para outra puxada.
 
 ## Duelo online
 
@@ -22,7 +22,7 @@ Na arena, abra **Duelo online**, crie uma sala e compartilhe o código de seis c
 
 - **Peças:** cada vitória oferece até três peças ainda bloqueadas. A escolhida entra na coleção daquele navegador.
 - **Feras Bit:** doze símbolos com efeitos como recuperar giro, reforçar a guarda, empurrar o rival ou quebrar trava. A Fera equipada aparece gravada no núcleo e ilumina a arena quando invocada.
-- **Registro:** vitórias, total de duelos, montagens, coleção e recompensas pendentes ficam no `localStorage` da origem, em `spin.garage.v1`. Não há conta nem sincronização entre navegadores.
+- **Registro:** vitórias, total de duelos, montagens, coleção e recompensas pendentes ficam no `localStorage` da origem, em `spin.garage.v2`. Saves antigos de `spin.garage.v1` são migrados automaticamente. Não há conta nem sincronização entre navegadores.
 
 ## Como expandir
 
@@ -39,10 +39,10 @@ Na arena, abra **Duelo online**, crie uma sala e compartilhe o código de seis c
 | `src/app.js` | Navegação, controles, recompensas, salvamento e ciclo da partida. |
 | [Referências de design](docs/referencias.md) | Brinquedos, catálogo de jogos e decisões derivadas de críticas. |
 
-Para acrescentar uma peça, adicione uma opção ao fim da lista do encaixe com nome, descrição, perfil, massa e modificadores. A oficina lê os seletores do catálogo e a coleção usa o índice da opção. Preserve a ordem das opções existentes para manter a compatibilidade com montagens salvas. Para criar um estádio circular, acrescente um perfil a `Spin.arenas`. Para criar uma Fera Bit, acrescente a entrada em `Spin.beasts`, o texto em `Spin.beastEffects` e o caso correspondente em `Spin.action`.
+Para acrescentar uma peça, adicione uma opção ao fim da lista do encaixe com nome, descrição, perfil, massa e modificadores. A oficina lê os seletores do catálogo e os saves v2 usam IDs estáveis; preserve os IDs existentes ao reordenar ou remover opções. Para criar um estádio circular, acrescente um perfil a `Spin.arenas`. Para criar uma Fera Bit, acrescente a entrada em `Spin.beasts`, o texto em `Spin.beastEffects` e o caso correspondente em `Spin.action`. Os custos, recargas, perfis de IA e o limite de tempo ficam em `Spin.rules` em `src/battle.js`.
 
 ## Rodar localmente
 
 A partir da pasta que contém o diretório `Spin`, execute `python -m http.server 8000 --bind 127.0.0.1` e abra `http://127.0.0.1:8000/Spin/`. Servir em `/Spin/` reproduz os caminhos do Pages e evita diferenças entre o teste local e o site publicado.
 
-O teste de física roda sem navegador: `node tests/contact.cjs`.
+O teste de física roda sem navegador: `node tests/contact.cjs`. A suíte completa inclui cenários reproduzíveis e uma matriz de balanceamento: `npm test` (no PowerShell, `npm.cmd test`). O teste de fumaça abre as três rotas em um Chrome/Edge headless: `node tests/smoke.cjs`.

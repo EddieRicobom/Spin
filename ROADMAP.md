@@ -10,11 +10,12 @@
 
 | Área | Comportamento confirmado no código-base | Limite que orienta o próximo trabalho |
 |---|---|---|
-| Acesso | Aplicação estática em PT-BR, rotas por hash e assets relativos à pasta do projeto. | Se o JavaScript falhar, o menu pode aparecer sem conteúdo em `#app`. O sucesso do deploy, sozinho, não exercita os botões. |
-| Oficina | Três montagens salvas, seis encaixes com cinco peças cada, cinco cores, rotação e vista explodida. | A comparação exige lembrar os atributos anteriores. As opções salvas usam índices numéricos. |
-| Lançamento | Quatro lançadores × quatro cordas, mira de −55° a +55°, marcador e janela de soltura. | A corda 3D acompanha o marcador até a soltura. A puxada é operada em dois cliques. |
-| Duelo | Passo fixo de 1/120 s, impulso, guarda, duas arenas, três montagens rivais, três causas de eliminação e empate simultâneo. | Todos os rivais compartilham a mesma decisão de IA. A CPU começa com velocidade e carga fixas. |
-| Resultado | Vencedor, motivo, tempo, número de impactos e revanche. | O placar salvo contém apenas vitórias e total. Derrotas e empates históricos estão agregados. |
+| Acesso | Aplicação estática em PT-BR, rotas por hash, assets relativos, fallback de carregamento e teste headless das três rotas. | A verificação manual em 390 × 844 e a recuperação com um script bloqueado ainda precisam ser refeitas a cada entrega. |
+| Oficina | Três montagens salvas, 91 peças em seis encaixes, três liberadas por encaixe no início, cinco cores, Feras Bit, comparação por foco/hover e vista explodida. | A coleção usa IDs estáveis no save v2. A comparação de atributos ainda não explica a consequência em uma frase. |
+| Lançamento | Quatro lançadores × quatro cordas, mira de −55° a +55°, marcador e janela de soltura. | A puxada é operada em dois cliques; o gesto contínuo de segurar e soltar continua pendente em C2. |
+| Duelo | Passo fixo de 1/60 s, limite de 75 s, impulso, guarda, esquiva, duas arenas, peças rivais sorteadas, três perfis de IA, Feras Bit e quatro desfechos. | A IA avisa o impulso, mas ainda não existe uma matriz humana ampla para calibrar reserva de giro e agressividade. |
+| Resultado | Vencedor, motivo, tempo, impactos, lance decisivo, giro gasto em comandos e revanche. | O resumo depende dos eventos da partida; o replay precisa continuar sincronizado com o relógio interpolado. |
+| Online | Salas por código, sinalização MQTT, canal WebRTC, versão de protocolo e host autoritativo. | Não há TURN, reconexão automática ou medição de latência entre dispositivos. |
 | Renderização | WebGL em perspectiva na garagem, oficina e arena. A luz de contato atinge a pista, os piões e as paredes. O replay usa as seis peças da montagem derrotada. | Medir tempo de quadro em um Android físico nos choques e no desmonte. Verificar reflexos e enquadramento nos dois estádios. |
 
 ## Ordem de entrega
@@ -34,7 +35,7 @@ B e C podem evoluir em entregas separadas. Balancear o circuito antes de estabil
 | ID | Mudança e entrada no código | Critério de aceite |
 |---|---|---|
 | A1 · Primeiro acesso | Começar pelo [link público](https://eddiericobom.github.io/Spin/). Conferir os caminhos em `index.html`, a inicialização de `app.js` e o layout em `style.css`. Adicionar indicação de carregamento ou falha com recuperação se uma dependência não inicializar. | Em perfil limpo, abrir `/Spin/`, `/Spin/#oficina` e `/Spin/#arena`; recarregar cada rota. Cada tela apresenta seu conteúdo. Em 390 × 844 e no desktop, trocar a corda, lançar, chegar ao resultado e iniciar revanche. Em teste local, bloquear um script e verificar se o jogador entende como tentar de novo. |
-| A2 · Referência reproduzível | Transformar o duelo de referência abaixo em um pequeno executor de cenários com Node. Reutilizar `Spin.pull`, `Spin.action` e `Spin.step`. Fornecer montagem, arena e ações por passo. | Duas execuções idênticas produzem vencedor, motivo, impactos e passo final iguais. Cobrir parada, saída, desmonte, empate e uma puxada antecipada. Falhas devem identificar o cenário. |
+| A2 · Referência reproduzível ✅ | Implementado em `tests/scenarios.cjs`, `tests/balance.cjs` e `package.json`. Reutiliza `Spin.pull`, `Spin.action` e `Spin.step`; a matriz cobre perfis, arenas, ângulos e uma política agressiva. | Duas execuções idênticas produzem vencedor, motivo, impactos e passo final iguais. Cobre parada, saída, desmonte, empate e puxada antecipada. Falhas identificam o cenário. |
 | A3 · Toque, teclado e foco | Em `app.js` e `style.css`, verificar foco após recriar a oficina ou a arena, posição dos comandos no celular e alternativa textual à cor do marcador. | Completar a primeira luta somente com teclado e depois em viewport de celular. Os comandos permanecem alcançáveis e o leitor de tela anuncia o resultado uma vez. |
 
 ### B · Fazer o duelo valer a revanche
@@ -52,7 +53,7 @@ B e C podem evoluir em entregas separadas. Balancear o circuito antes de estabil
 |---|---|---|
 | C1 · Oficina comparativa | Mostrar peça atual e candidata, diferença nos atributos e uma frase sobre a consequência em jogo. Realçar a peça selecionada na vista explodida. Usar `Spin.stats` para os dois conjuntos. | Ao comparar Plana e Agulha, a oficina explica a diferença entre arrancada e duração. Cancelar a prévia mantém a montagem anterior após recarregar. Equipar atualiza modelo, atributos e save. |
 | C2 · Puxar a corda | Animar o lançador equipado e a extensão da corda. Experimentar segurar e soltar no toque/mouse, com teclado e modo de dois cliques. Encaminhar os controles para a mesma função `Spin.pull`. | No mesmo tempo e ângulo, teclado e toque produzem os mesmos valores. Testar as nove combinações. Torque + Chicote atinge maior potência e Mira + Longa tolera mais erro. Cancelar o gesto não lança duas vezes. |
-| C3 · Identidade estável das peças | Dar IDs permanentes às opções antes de reordenar ou remover itens do catálogo. Migrar de `spin.garage.v1` com uma tabela explícita do índice antigo ao novo ID. | Migrar três montagens diferentes, incluindo cor, lançador, corda, montagem ativa e placar. Uma opção desconhecida recebe fallback só naquele encaixe. Uma segunda leitura não duplica nem apaga dados. |
+| C3 · Identidade estável das peças ✅ | IDs permanentes em `catalog.js`, save v2 e conversão `Spin.exportBuild`/`Spin.importBuild`. A migração de `spin.garage.v1` está em `app.js`. | Migrar três montagens diferentes, incluindo cor, lançador, corda, montagem ativa e placar. Uma opção desconhecida recebe fallback só naquele encaixe. Uma segunda leitura não duplica nem apaga dados. |
 | C4 · Uma peça memorável | Prototipar um único mecanismo autoral. Exemplo: um anel que desloca o peso para fora quando o giro cai abaixo de um limiar. Alterar a malha procedural e registrar a transição no motor. | Vê-se a mudança na arena, ocorre uma vez por rodada e há uma desvantagem observável antes ou depois da ativação. Medir o confronto com e sem a peça. |
 
 ### D · Variar as lutas
@@ -79,10 +80,10 @@ B e C podem evoluir em entregas separadas. Balancear o circuito antes de estabil
 **Duelo de referência.** Na raiz do repositório, com Node disponível, este comando roda a física sem navegador:
 
 ```sh
-node -e "global.window=global;require('./src/catalog.js');require('./src/launcher.js');require('./src/model.js');require('./src/contact.js');require('./src/battle.js');const b=Spin.presets[0],p=Spin.pull(b,1.155,0),m=Spin.newBattle(Spin.copy(b),Spin.copy(Spin.presets[1]),Spin.arenas[0],p.power,p.angle);for(let i=0;i<14400 && !m.result;i++)Spin.step(m,1/120);if(!p.perfect || !m.result)process.exit(1);console.log(p.perfect,m.result,m.hits,m.time.toFixed(2))"
+node -e "global.window=global;require('./src/catalog.js');require('./src/launcher.js');require('./src/model.js');require('./src/contact.js');require('./src/battle.js');const b=Spin.presets[0],p=Spin.pull(b,1.155,0),m=Spin.newBattle(Spin.copy(b),Spin.copy(Spin.presets[1]),Spin.arenas[0],p.power,p.angle);for(let i=0;i<4800 && !m.result;i++)Spin.step(m,Spin.physicsStep);if(!p.perfect || !m.result)process.exit(1);console.log(p.perfect,m.result,m.hits,m.time.toFixed(2))"
 ```
 
-Na versão-base, Véspera faz uma puxada perfeita na Caldeira, sem comandos posteriores do jogador. Muralha vence por desmonte após **7 impactos em 15,92 s**. É uma referência de comparação. Mudanças intencionais de balanceamento podem alterar esses números; registre o antes, o depois e a razão.
+Na versão atual, Véspera faz uma puxada perfeita na Caldeira, sem comandos posteriores do jogador. Muralha vence no limite de **75 s**, com **11 impactos**, pela condição combinada de giro e trava. É uma referência de comparação. Mudanças intencionais de balanceamento podem alterar esses números; registre o antes, o depois e a razão.
 
 | Quando mudar | Regressão que merece atenção |
 |---|---|
@@ -125,9 +126,27 @@ A arena usa o contorno 3D da montagem, com amostras arredondadas, atrito por par
 
 No duelo de referência do commit-base 7d51307, Véspera venceu por fim de giro em 22,26 s com seis impactos. Com os contatos por peça, Garra venceu em 11,31 s com três impactos. Trocando apenas Garra por Liso, que mantém todos os atributos, Muralha venceu em 10,68 s com cinco impactos. O primeiro toque passou de 0,608 s para 0,583 s.
 
-Execute `node tests/contact.cjs` para verificar os seis anéis contra os três rivais nas duas arenas, repetibilidade, separação vertical, recarga e empate. Em Edge headless via HTTP sob /Spin/, foram exercitados oficina, seleção de Liso, puxada, esquiva, replay WebGL e revanche. A calibração com brinquedos e a medição em Android físico continuam em aberto.
+Execute `npm test` para verificar contatos, cenários e balanceamento; `node tests/smoke.cjs` abre as três rotas em navegador headless. Em Edge headless via HTTP sob /Spin/, foram exercitados oficina, seleção de Liso, puxada, esquiva, replay WebGL e revanche. A calibração com brinquedos e a medição em Android físico continuam em aberto.
 
 
 ## Física em 60 Hz
 
-A simulação principal usa 60 passos por segundo e mantém subdivisões adaptativas junto aos contatos. Em 36 confrontos de referência, o ajuste do dano de trava produziu 11 desmontes e duração mediana de 31,55 s. As colisões passaram por rejeição espacial mais barata. O desempenho em aparelhos físicos e o PvP entre dispositivos permanecem sem medição.
+A simulação principal usa 60 passos por segundo e mantém subdivisões adaptativas junto aos contatos. Na calibração anterior, 36 confrontos de referência produziram 11 desmontes e duração mediana de 31,55 s. As colisões passaram por rejeição espacial mais barata. A matriz atual de 54 duelos está registrada no Progresso abaixo; o desempenho em aparelhos físicos e o PvP entre dispositivos permanecem sem medição.
+
+## Progresso — 2026-12-09
+
+**A1 / A3 (parcial).** `index.html` agora tem fallback de carregamento, favicon e metadados; o layout do título quebra linha no celular em vez de cortar o botão de som; o resultado recebe foco e a Fera tem atalho F. O teste de fumaça cobre as três rotas em Edge/Chrome headless. A verificação manual em leitor de tela e a recuperação com um script bloqueado continuam pendentes.
+
+**A2 (concluído).** `tests/scenarios.cjs` reproduz o mesmo duelo duas vezes e cobre puxada antecipada, saída, desmonte, empate simultâneo, limite de tempo, Fera, custos e round-trip dos IDs. `tests/balance.cjs` roda 54 duelos com uma política agressiva simples e imprime vencedor, motivo e mediana.
+
+**B2 / B3 (parcial).** A CPU agora avisa o impulso com anel, som e texto antes de executar; custos e recargas vêm de `Spin.rules`; o resultado mostra o lance decisivo, o giro gasto em comandos e os impactos. O dano de trava usa os atributos totais do pião, por decisão de design. A aceitação de B2 com guarda no momento certo ainda precisa de teste humano reproduzível.
+
+**C3 (concluído).** Saves v2 guardam IDs estáveis de peças, lançadores, cordas e Feras; a migração de `spin.garage.v1` foi exercitada com três montagens, cores, acessórios, placar e recompensas. Uma recarga adicional não duplica nem apaga dados. A opção inválida cai apenas no encaixe afetado.
+
+**D1 (parcial).** Véspera, Muralha e Órbita usam perfis equilibrado, defensivo e agressivo. O lançador e a corda do rival agora alimentam a velocidade e a carga do lançamento. Ainda falta medir se os três estilos produzem decisões distintas em situação documentada.
+
+**Performance.** O cache de malhas virou LRU de 48 entradas e os previews WebGL das recompensas liberam o contexto ao sair da tela. A medição em Android físico continua em aberto.
+
+**Testes executados.** `npm test` (contato, cenários e matriz de 54 duelos) e `node tests/smoke.cjs` (início, oficina e arena em navegador headless). Na matriz agressiva: 25 vitórias do jogador, 29 do CPU, 9 desmontes, mediana de 45,9 s. No duelo de referência sem comandos, Muralha vence no limite de 75 s com 11 impactos.
+
+**Pendências.** C2 (gesto contínuo de segurar e soltar), D2 (setor de aceleração), D3 (áudio/vibração e movimento reduzido no desmonte), E1/E2 (circuito e coleção como meta) e o endurecimento do online com TURN, reconexão e medição de latência.
