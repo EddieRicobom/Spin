@@ -80,7 +80,7 @@
       a.z=floor;
       a.vz=0;
       a.grounded=true;
-      if(support.scrape)a.spin=Math.max(0,a.spin-1.4*dt);
+      if(support.scrape)a.spin=Math.max(0,a.spin-.9*dt);
       if(down<-.25){a.leanVX+=a.vx*.35;a.leanVY+=a.vy*.35;}
     }else a.grounded=false;
     const wobble=Math.max(0,1-a.spin/35);
@@ -92,7 +92,7 @@
     a.leanVX*=damping;a.leanVY*=damping;
     a.leanX=Math.max(-.7,Math.min(.7,a.leanX+a.leanVX*dt));
     a.leanY=Math.max(-.7,Math.min(.7,a.leanY+a.leanVY*dt));
-    a.spin=Math.max(0,a.spin-(2.1-a.stats.stamina*.012+Math.hypot(a.vx,a.vy)*.28)*dt);
+    a.spin=Math.max(0,a.spin-(1.65-a.stats.stamina*.009+Math.hypot(a.vx,a.vy)*.28)*dt);
     a.angle+=a.spin*.22*dt;
     a.cooldown=Math.max(0,a.cooldown-dt);a.guard=Math.max(0,a.guard-dt);a.guardCooldown=Math.max(0,a.guardCooldown-dt);
     a.dodgeTime=Math.max(0,a.dodgeTime-dt);a.dodgeCooldown=Math.max(0,a.dodgeCooldown-dt);
@@ -109,7 +109,7 @@
     // Glancing contact scrubs spin. A committed approach can break a lock.
     const closingBlow=Math.max(0,speed-.55)*(.20+1.65*drive);
     a.lock-=closingBlow*(6+b.stats.attack*.13)*(1.45-a.stats.stability*.009)*factor;
-    a.spin=Math.max(0,a.spin-speed*(1.2+.7*drive)*(a.stats.damp?.54:1)*factor);
+    a.spin=Math.max(0,a.spin-speed*(.95+.55*drive)*(a.stats.damp?.54:1)*factor);
   }
   function loss(t){
     if(Math.hypot(t.x,t.y)>1.05)return 'Saída da arena';

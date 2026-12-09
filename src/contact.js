@@ -110,7 +110,7 @@
     t.vx+=j[0]/body.mass;t.vy+=j[1]/body.mass;t.vz+=j[2]/body.mass;
     t.leanVX+=angular[0]-axis[0]*twist;t.leanVY+=angular[1]-axis[1]*twist;
     // The spin meter absorbs only part of the instantaneous shell twist.
-    t.spin=Math.max(0,t.spin+twist*.12/.22);
+    t.spin=Math.max(0,t.spin+twist*.09/.22);
   }
   Spin.resolveContact=function(a,b,c){
     const n=[c.nx,c.ny,c.nz],ma=motion(a,c),mb=motion(b,c);
