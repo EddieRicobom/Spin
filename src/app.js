@@ -24,7 +24,7 @@
     $('#record').title=wins+' vitórias em '+total+' duelos';
   }
   let page='',slot=1,exploded=false,rot=.8,pitch=.65,drag=null,previewOption=null;
-  let arenaId=0,rivalId=1,aim=8,battle=null,pullStart=null,launchText='',last=0,acc=0;
+  let arenaId=0,rivalId=1,aim=8,battle=null,pullStart=null,launchText='',last=0,acc=0,settingsOpen=false,lobbyOpen=false;
   function rollRival(){
     const rival=Spin.copy(Spin.presets[rivalId]);
     rival.parts=Spin.slots.map(slot=>Math.floor(Math.random()*slot.options.length));
@@ -185,12 +185,19 @@
   }
   function arenaPage(){
     const b=build(),r=rivals(), rig=Spin.rig(b), fighting=battle&&!battle.result;
-    const setup=selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+selector('Adversário','rival',Spin.presets,rivalId)+'<p class="note">A IA sorteia as seis peças a cada duelo.</p>'+'<label class="field">Ângulo de entrada <output id="degrees">'+aim+'°</output><input id="aim" aria-label="Ângulo de entrada" type="range" min="-55" max="55" value="'+aim+'"></label>'+rigCard(b)+'<p class="note info">Solte quando o marcador entrar na faixa verde.</p><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div>'+button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true);
+    const opponent=online?'Jogador conectado':r.name+' · peças sorteadas';
+    const settings='<details class="launch-settings" '+(settingsOpen?'open':'')+'><summary><span><small>CONFRONTO</small><strong>'+arena().name+' · '+opponent+'</strong></span><span class="settings-edit">Alterar</span></summary><div class="settings-content">'+selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+(online?'':selector('Adversário','rival',Spin.presets,rivalId)+'<p class="note">As peças do rival são sorteadas a cada duelo.</p>')+'</div></details>';
+    const setup='<div class="launch-setup">'+
+      '<label class="launch-aim" for="aim"><span>Direção de entrada</span><output id="degrees">'+aim+'°</output></label><input id="aim" aria-label="Ângulo de entrada" type="range" min="-55" max="55" value="'+aim+'">'+
+      '<div class="aim-labels"><span>ESQUERDA</span><span>CENTRO</span><span>DIREITA</span></div>'+
+      '<div class="launch-meter"><div class="launch-meter-label"><strong>'+(pullStart===null?'Prepare sua puxada':'Escolha o momento de soltar')+'</strong><small>Solte na faixa verde</small></div><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div></div>'+
+      button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true)+
+      '<p class="launch-rig">'+rig.launcher.name+' · '+rig.cord.name+'</p>'+settings+'</div>';
     const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2. A esquiva custa 4 de giro e recarrega em 2,4 s.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+button('dodge','Esquiva · E')+button('beast','Invocar '+Spin.beastOf(b).name)+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
-    const lobby='<section class="online-lobby"><h2>Duelo online</h2>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</section>';
-    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup.replace(selector('Adversário','rival',Spin.presets,rivalId),'')):''):setup)+(!battle?lobby:'')+'</section></div>';
+    const lobby='<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
+    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
     hud();
   }
   function hud(){
@@ -288,6 +295,10 @@
     }
     else if(d.do){if(battleAction(d.do))Spin.audio.play(d.do);hud();}
   });
+  app.addEventListener('toggle',e=>{
+    if(e.target.matches('.launch-settings'))settingsOpen=e.target.open;
+    if(e.target.matches('.online-lobby'))lobbyOpen=e.target.open;
+  },true);
   app.addEventListener('input',e=>{
     if(e.target.id==='aim'){aim=+e.target.value;$('#degrees').textContent=aim+'°';}
   });
