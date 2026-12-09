@@ -31,9 +31,25 @@
   Spin.arenaView=function(canvas,battle,arena,build,rival){
     const {c,w,h}=surface(canvas);if(w<2||h<2)return;
     const x=w/2,y=h*.51, rx=Math.min(w*.46,h*.53),ry=rx*.82;
+    const cinematic=battle?.cinematic;
+    const progress=cinematic?Math.min(1,cinematic.elapsed/cinematic.duration):0;
+    const zoom=cinematic?1+1.35*Math.min(1,progress*3):1;
+    if(cinematic){
+      const focusX=x+(battle.player.x+battle.cpu.x)*.5*rx;
+      const focusY=y+(battle.player.y+battle.cpu.y)*.5*ry;
+      c.save();c.translate(w/2,h/2);c.scale(zoom,zoom);c.translate(-focusX,-focusY);
+    }
+    // Layered ellipses give the stadium a solid rim and depth without extra meshes.
+    const base=c.createLinearGradient(0,y-ry,0,y+ry+24);
+    base.addColorStop(0,'#6f7396');base.addColorStop(.48,'#24283e');base.addColorStop(1,'#111426');
+    c.beginPath();c.ellipse(x,y+15,rx*1.045,ry*1.045,0,0,tau);c.fillStyle=base;c.fill();
+    ellipse(c,x,y+15,rx*1.045,ry*1.045,'#8e91ad',2);
+    ellipse(c,x,y,rx*1.04,ry*1.04,'#68698f',8);
     const floor=c.createRadialGradient(x,y,0,x,y,rx);
-    floor.addColorStop(0,'#34394b');floor.addColorStop(.78,'#282c3c');floor.addColorStop(1,'#393751');
+    floor.addColorStop(0,'#545568');floor.addColorStop(.32,'#393d50');floor.addColorStop(.78,'#252c40');floor.addColorStop(1,'#424366');
     c.beginPath();c.ellipse(x,y,rx,ry,0,0,tau);c.fillStyle=floor;c.fill();
+    ellipse(c,x,y,rx*.94,ry*.94,'#b8aaff25',8);
+    ellipse(c,x,y,rx*.70,ry*.70,'#8a96bf19',18);
     for(let i=1;i<=4;i++)ellipse(c,x,y,rx*i/5,ry*i/5,'#9dabc42b');
     for(let i=0;i<24;i++){
       const a=i*tau/24,cx=Math.cos(a),sy=Math.sin(a);
@@ -47,18 +63,35 @@
     const units=battle?[battle.player,battle.cpu]:[{x:-.50,y:0,build,angle:.45},{x:.50,y:0,build:rival,angle:2}];
     for(const t of [...units].sort((a,b)=>a.y-b.y)){
       const sx=x+t.x*rx,sy=y+t.y*ry,sz=rx*(t.radius||.105);
+      const speed=Math.hypot(t.vx||0,t.vy||0);
+      if(speed>.2){
+        const len=Math.min(rx*.26,speed*rx*.15), dx=(t.vx||0)/(speed||1),dy=(t.vy||0)/(speed||1);
+        c.save();c.globalAlpha=Math.min(.65,speed*.35);
+        for(let i=-2;i<=2;i++){
+          const side=i*sz*.25, alpha=1-Math.abs(i)*.14;
+          c.strokeStyle=t===units[0]?'#d2fa65':'#ff896e';c.lineWidth=2*alpha;
+          c.beginPath();c.moveTo(sx-dy*side,sy+dx*side);c.lineTo(sx-dx*len-dy*side,sy-dy*len+dx*side);c.stroke();
+        }
+        c.restore();
+      }
       shadow(c,sx,sy+sz*.42,sz*1.35);
       ellipse(c,sx,sy+sz*.18,sz*1.12,sz*.87,t===units[0]?'#c8f16d':'#ff896e',2);
       if(t.guard>0)ellipse(c,sx,sy,sz*1.42,sz*1.16,'#a9f4ff',3);
-      Spin.drawModel(c,t.build,sx,sy,sz,t.angle,1.00);
+      const defeated=cinematic && ((cinematic.result.winner==='player'&&t===battle.cpu)||(cinematic.result.winner==='cpu'&&t===battle.player));
+      const explosion=defeated && cinematic.result.reason==='Desmonte'?Math.max(0,(progress-.48)/.52):0;
+      Spin.drawModel(c,t.build,sx,sy,sz,t.angle,1.00,0,{explosion});
     }
     if(battle?.flash>0 && battle.impact){
       const f=battle.flash/.23,ix=x+battle.impact.x*rx,iy=y+battle.impact.y*ry;
-      c.save();c.globalAlpha=f;for(let i=0;i<9;i++){
+      c.save();c.globalAlpha=f;ellipse(c,ix,iy,rx*(.025+.12*(1-f)),ry*(.025+.12*(1-f)),'#fff3bc',3);
+      const glow=c.createRadialGradient(ix,iy,0,ix,iy,rx*.14);glow.addColorStop(0,'#fffde0');glow.addColorStop(.25,'#ffce7388');glow.addColorStop(1,'#ff785000');
+      c.fillStyle=glow;c.beginPath();c.arc(ix,iy,rx*.14,0,tau);c.fill();
+      for(let i=0;i<9;i++){
         const a=i*tau/9+battle.hits, d=rx*(.09+.12*(1-f));
         c.strokeStyle=i%2?'#f4eea3':'#fff';c.lineWidth=2;
         c.beginPath();c.moveTo(ix+Math.cos(a)*d*.5,iy+Math.sin(a)*d*.5);c.lineTo(ix+Math.cos(a)*d,iy+Math.sin(a)*d);c.stroke();
       }c.restore();
     }
+    if(cinematic)c.restore();
   };
 })();

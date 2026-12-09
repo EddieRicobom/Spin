@@ -7,7 +7,7 @@
     return 'rgb('+channel(16)+','+channel(8)+','+channel(0)+')';
   }
   function mesh(build) {
-    const key = build.parts.join('')+build.color;
+    const key = build.parts.join(',')+build.color;
     if(cache.has(key)) return cache.get(key);
     const faces=[], parts=Spin.slots.map((s,i)=>s.options[build.parts[i]]);
     let floor=0;
@@ -48,7 +48,7 @@
     if(cache.size>32)cache.clear();
     cache.set(key,result);return result;
   }
-  Spin.drawModel=function(ctx,build,x,y,scale,angle,pitch=.66,spread=0){
+  Spin.drawModel=function(ctx,build,x,y,scale,angle,pitch=.66,spread=0,options={}){
     const {faces,height}=mesh(build), ca=Math.cos(angle),sa=Math.sin(angle), cp=Math.cos(pitch),sp=Math.sin(pitch);
     const polys=[];
     for(const f of faces){
@@ -57,8 +57,11 @@
       const light=.65+.32*Math.max(0,-rx*.6-ry*.55+nz*.65)+.22*Math.max(0,rx*.75+ry*.4+nz*.5)**6;
       let depth=0;
       const points=f.vertices.map(([a,b,z])=>{
-        const px=a*ca-b*sa,py=a*sa+b*ca;
-        const zz=z-height*.52+(2.5-f.slot)*spread;
+        const burst=Math.max(0,Math.min(1,options.explosion||0));
+        const direction=f.slot*2.399;
+        const px=a*ca-b*sa+Math.cos(direction)*burst*(.35+f.slot*.13);
+        const py=a*sa+b*ca+Math.sin(direction)*burst*(.35+f.slot*.13);
+        const zz=z-height*.52+(2.5-f.slot)*spread+burst*(3-f.slot)*.32;
         depth+=-py*cp+zz*sp;
         return [x+px*scale,y+(-py*sp-zz*cp)*scale];
       });

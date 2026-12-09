@@ -56,8 +56,8 @@
     const b=build(),r=rivals(), rig=Spin.rig(b), fighting=battle&&!battle.result;
     const setup=selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+selector('Adversário','rival',Spin.presets,rivalId)+'<label class="field">Ângulo de entrada <output id="degrees">'+aim+'°</output><input id="aim" aria-label="Ângulo de entrada" type="range" min="-55" max="55" value="'+aim+'"></label>'+rigCard(b)+'<p class="note info">Solte quando o marcador entrar na faixa verde.</p><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div>'+button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true);
     const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+'</div><p class="note info">As aberturas em coral permitem expulsar o rival.</p>';
-    const result=battle?.result;
-    const end=result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
+    const result=battle?.cinematic ? null : battle?.result;
+    const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
     app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"><canvas aria-label="Arena de duelo"></canvas></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):setup)+'</section></div>';
     hud();
   }
@@ -99,6 +99,7 @@
     else if(d.do==='explode'){exploded=!exploded;workshop();}
     else if(d.do==='pull')launch();
     else if(d.do==='retry'){battle=null;pullStart=null;arenaPage();}
+    else if(d.do==='skip'){battle.cinematic=null;arenaPage();}
     else if(d.do){Spin.action(battle,d.do);hud();}
   });
   app.addEventListener('input',e=>{
@@ -134,11 +135,39 @@
       if(battle&&!battle.result){
         acc+=dt;
         while(acc>=1/120&&!battle.result){Spin.step(battle,1/120);acc-=1/120;}
-        if(battle.result){total++;if(battle.result.winner==='player')wins++;persist();arenaPage();}
+        if(battle.result){
+          total++;if(battle.result.winner==='player')wins++;persist();
+          if(!reduced.matches && battle.history?.length>1){
+            battle.cinematic={elapsed:0,duration:3.6,result:battle.result};
+          }
+          arenaPage();
+        }
         else if(now-hudAt>80){hud();hudAt=now;}
       }
       if(pullStart!==null){const p=Spin.pull(build(),(now-pullStart)/1000,aim);$('#marker').style.left=(100*p.mark)+'%';}
-      Spin.arenaView(app.querySelector('canvas'),battle,arena(),build(),rivals());
+      let view=battle;
+      if(battle?.cinematic){
+        const cinema=battle.cinematic;cinema.elapsed+=dt;
+        if(cinema.elapsed>=cinema.duration){battle.cinematic=null;arenaPage();}
+        else {
+          const history=battle.history;
+          const first=history[Math.max(0,history.length-73)];
+          const finish=history[history.length-1];
+          const progress=Math.min(1,cinema.elapsed/2.35);
+          const target=first.time+(finish.time-first.time)*progress;
+          let index=0;while(index<history.length-2 && history[index+1].time<target)index++;
+          const a=history[index],b=history[index+1]||a;
+          const blend=Math.max(0,Math.min(1,(target-a.time)/(b.time-a.time||1)));
+          const interpolate=name=>{
+            const top={...battle[name]};
+            for(const key of ['x','y','vx','vy','spin','lock','angle','guard','radius'])
+              top[key]=a[name][key]+(b[name][key]-a[name][key])*blend;
+            return top;
+          };
+          view={...battle,player:interpolate('player'),cpu:interpolate('cpu')};
+        }
+      }
+      Spin.arenaView(app.querySelector('canvas'),view,arena(),build(),rivals());
     }else if(canvas){
       if(!drag&&!reduced.matches)rot+=dt*.43;
       Spin.preview(canvas,build(),rot,page==='oficina'&&exploded?.23:0,page==='oficina'?pitch:.64);

@@ -7,10 +7,20 @@
     return {build,stats,x,y:0,vx,vy,spin:74+26*charge,lock:100,radius:.10*stats.radius,
       angle:0,cooldown:0,guard:0,guardCooldown:0};
   }
+  function snapshot(m) {
+    const copy = t => ({x:t.x,y:t.y,vx:t.vx,vy:t.vy,spin:t.spin,lock:t.lock,angle:t.angle,guard:t.guard,radius:t.radius});
+    return {time:m.time,player:copy(m.player),cpu:copy(m.cpu)};
+  }
+  function record(m,type,details={}) {
+    const event={type,time:m.time,...details};
+    m.events.push(event);
+    if(m.events.length>120)m.events.shift();
+    return event;
+  }
   Spin.newBattle=function(build,rival,arena,power,angle){
     const rad=angle*Math.PI/180, v=.53+power*.52;
     return {arena,player:top(build,-.53,v*Math.cos(rad),v*Math.sin(rad),power),
-      cpu:top(rival,.53,-.67,.29,.83),time:0,contact:0,hits:0,flash:0,impact:null,result:null,aiTimer:1.8};
+      cpu:top(rival,.53,-.67,.29,.83),time:0,contact:0,hits:0,flash:0,impact:null,result:null,aiTimer:1.8,events:[],history:[],finalEvent:null};
   };
   function boost(a,b) {
     if(a.cooldown>0||a.spin<9)return false;
@@ -25,7 +35,9 @@
   }
   Spin.action=function(b,action){
     if(!b||b.result)return false;
-    return action==='boost'?boost(b.player,b.cpu):guard(b.player);
+    const ok=action==='boost'?boost(b.player,b.cpu):guard(b.player);
+    if(ok)record(b,action,{actor:'player'});
+    return ok;
   };
   function move(a,b,arena,dt) {
     const dist=Math.hypot(a.x,a.y), grip=a.stats.grip;
@@ -59,6 +71,8 @@
   Spin.step=function(m,dt){
     if(m.result)return;
     const a=m.player,b=m.cpu;
+    m.history.push(snapshot(m));
+    if(m.history.length>120)m.history.shift();
     m.time+=dt;m.aiTimer-=dt;m.contact=Math.max(0,m.contact-dt);m.flash=Math.max(0,m.flash-dt);
     if(m.aiTimer<=0){
       if(Math.hypot(a.x-b.x,a.y-b.y)<.36 && a.cooldown>1)guard(b);
@@ -77,12 +91,23 @@
         const j=(1.58+.15*(a.stats.spring+b.stats.spring))*speed/(1/ma+1/mb);
         a.vx-=nx*j/ma;a.vy-=ny*j/ma;b.vx+=nx*j/mb;b.vy+=ny*j/mb;
         if(m.contact===0 && speed>.11){
+          const guarded={player:a.guard>0,cpu:b.guard>0};
+          const before={player:a.lock,cpu:b.lock};
           hit(a,b,speed);hit(b,a,speed);m.hits++;m.contact=.16;m.flash=.23;
           m.impact={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+          record(m,'impact',{x:m.impact.x,y:m.impact.y,intensity:speed,guarded,
+            damage:{player:before.player-a.lock,cpu:before.cpu-b.lock}});
         }
       }
     }
     const la=loss(a),lb=loss(b);
-    if(la||lb)m.result={winner:la&&lb?'draw':la?'cpu':'player',reason:la&&lb?'Queda simultânea':la||lb};
+    if(la||lb){
+      m.result={winner:la&&lb?'draw':la?'cpu':'player',reason:la&&lb?'Queda simultânea':la||lb};
+      m.history.push(snapshot(m));
+      const loser=la&&lb?'both':la?'player':'cpu';
+      const latestImpact=[...m.events].reverse().find(e=>e.type==='impact');
+      const impact=latestImpact && m.time-latestImpact.time<.5 ? latestImpact : null;
+      m.finalEvent=record(m,'finish',{...m.result,loser,impact,positions:snapshot(m)});
+    }
   };
 })();
