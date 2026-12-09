@@ -107,3 +107,16 @@ main:has(.workshop-layout){width:min(1440px,96vw)}
   .workshop-components .choice{grid-template-columns:58px minmax(0,1fr) 14px}
   .part-thumb{width:58px;height:58px}.part-thumb canvas{width:56px;height:56px}
 }
+.mobile-workshop-stats{display:none}
+@media(max-width:760px){
+  .workshop-bench .stage{height:clamp(260px,41vh,335px);min-height:260px}
+  .workshop-bench .stage canvas{height:calc(100% - 76px)}
+  .workshop-bench .diagram-cross{top:calc((100% - 76px)/2)}
+  .workshop-bench .diagram-caption,.workshop-bench .inspect .tag{bottom:83px}
+  .mobile-workshop-stats{position:absolute;z-index:3;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0;padding:9px 10px 10px;background:#111d28f2;border-top:1px solid #526b76;pointer-events:none}
+  .mobile-workshop-stats .stat{min-width:0}
+  .mobile-workshop-stats .stat small{font-size:.59rem;display:grid;gap:2px;line-height:1.1}
+  .mobile-workshop-stats .stat b{font-size:.75rem}
+  .mobile-workshop-stats .track{height:4px;margin-top:4px}
+}
+@media(max-width:360px){.workshop-bench .stage{height:260px;min-height:260px}.mobile-workshop-stats{gap:3px;padding-inline:6px}.mobile-workshop-stats .stat small{font-size:.54rem}}
