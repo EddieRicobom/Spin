@@ -298,7 +298,7 @@
     const elapsed=summon?clock-summon.time:Infinity;
     const aura=elapsed<9 && (!battle.result||cinema)
       ? Math.min(1,elapsed/.25,(9-elapsed)/1.6) : 0;
-    const caster=units[0], beast=Spin.beastOf(caster.build);
+    const caster=units[summon?.actor==='cpu'?1:0], beast=Spin.beastOf(caster.build);
     const rgb=parseInt(beast.color.slice(1),16);
     gl.uniform3fv(uniforms.spiritTint,[16,8,0].map(shift=>((rgb>>shift)&255)/255*aura*1.8));
     gl.uniform3fv(uniforms.spiritLight,[caster.x,caster.y,(caster.z||0)+.24]);

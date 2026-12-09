@@ -50,12 +50,12 @@
     a.spin-=Spin.dodgeCost;a.dodgeTime=.32;a.dodgeCooldown=2.4;
     return true;
   }
-  Spin.action=function(b,action){
+  Spin.action=function(b,action,actor='player'){
     if(!b||b.result)return false;
     if(action==='beast'){
-      if(b.beastUsed||b.time<3)return false;
-      const a=b.player,r=b.cpu,f=Spin.beastOf(a.build);
-      b.beastUsed=true;
+      if((actor==='player'?b.beastUsed:b.cpuBeastUsed)||b.time<3)return false;
+      const a=b[actor],r=b[actor==='player'?'cpu':'player'],f=Spin.beastOf(a.build);
+      if(actor==='player')b.beastUsed=true;else b.cpuBeastUsed=true;
       const dx=r.x-a.x,dy=r.y-a.y,d=Math.hypot(dx,dy)||1;
       const charge=force=>{a.vx+=dx/d*force;a.vy+=dy/d*force;};
       switch(f.id){
@@ -72,11 +72,12 @@
         case 10:a.guard=1.7;a.lock=Math.min(100,a.lock+15);break;
         case 11:a.spin+=7;a.vx-=a.x;a.vy-=a.y;break;
       }
-      record(b,'beast',{actor:'player',id:f.id,x:a.x,y:a.y});
+      record(b,'beast',{actor,id:f.id,x:a.x,y:a.y});
       return true;
     }
-    const ok=action==='boost'?boost(b.player,b.cpu):action==='dodge'?dodge(b.player,b.cpu):action==='guard'&&guard(b.player);
-    if(ok)record(b,action,{actor:'player'});
+    const self=b[actor],opponent=b[actor==='player'?'cpu':'player'];
+    const ok=action==='boost'?boost(self,opponent):action==='dodge'?dodge(self,opponent):action==='guard'&&guard(self);
+    if(ok)record(b,action,{actor});
     return ok;
   };
   function move(a,b,arena,dt) {
@@ -166,7 +167,7 @@
     m.history.push(snapshot(m));
     if(m.history.length>120)m.history.shift();
     m.time+=dt;m.aiTimer-=dt;m.contact=Math.max(0,m.contact-dt);m.flash=Math.max(0,m.flash-dt);
-    if(m.aiTimer<=0)rivalAction(m);
+    if(!m.online&&m.aiTimer<=0)rivalAction(m);
     const distance=Math.hypot(a.x-b.x,a.y-b.y);
     const travel=Math.hypot(a.vx-b.vx,a.vy-b.vy);
     const near=distance<a.body.bound+b.body.bound+travel*dt+.01;

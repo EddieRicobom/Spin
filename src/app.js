@@ -31,7 +31,70 @@
     return rival;
   }
   let cpuBuild=rollRival();
+  let online=null, onlineStatus='', localReady=null, remoteReady=null, lastSync=0;
   const rivals=()=>cpuBuild, arena=()=>Spin.arenas[arenaId];
+  function closeOnline(){
+    if(online)online.close();
+    online=null;localReady=null;remoteReady=null;onlineStatus='';
+  }
+  function validRemoteBuild(b){
+    return b&&Array.isArray(b.parts)&&b.parts.length===6&&b.parts.every((v,i)=>validIndex(v,Spin.slots[i].options))&&
+      validIndex(b.launcher,Spin.launchers)&&validIndex(b.cord,Spin.cords)&&validIndex(b.beast,Spin.beasts)&&Spin.colors.includes(b.color);
+  }
+  function snapshotOnline(m){
+    const clean=t=>Object.fromEntries(['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown'].map(k=>[k,t[k]]));
+    return {time:m.time,player:clean(m.player),cpu:clean(m.cpu),hits:m.hits,events:m.events.slice(-16),result:m.result,finalEvent:m.finalEvent,beastUsed:m.beastUsed,cpuBeastUsed:m.cpuBeastUsed};
+  }
+  function startOnline(){
+    if(!online?.host||!localReady||!remoteReady||battle)return;
+    const m=Spin.newBattle(localReady.build,remoteReady.build,arena(),localReady.power,localReady.angle);
+    const rad=remoteReady.angle*Math.PI/180,v=.53+remoteReady.power*.52;
+    m.cpu.vx=-v*Math.cos(rad);m.cpu.vy=-v*Math.sin(rad);
+    m.cpu.spin=2.4*(74+26*remoteReady.power);m.cpu.launchSpin=m.cpu.spin;m.online=true;
+    battle=m;acc=0;last=performance.now();
+    online.send({type:'start',host:localReady,guest:remoteReady,arena:arenaId});
+    arenaPage();
+  }
+  function onlineMessage(msg){
+    if(!online||!msg||typeof msg.type!=='string')return;
+    if(msg.type==='disconnected'){battle=null;localReady=null;remoteReady=null;arenaPage();return;}
+    if(msg.type==='connected'){onlineStatus='Conectado! Sala '+online.code+'. Prepare sua puxada.';arenaPage();return;}
+    if(msg.type==='ready'&&validRemoteBuild(msg.build)&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=2&&Number.isFinite(msg.angle)&&Math.abs(msg.angle)<=90){
+      remoteReady={build:{...msg.build,name:'Adversário'},power:msg.power,angle:msg.angle};cpuBuild=Spin.copy(remoteReady.build);
+      onlineStatus='Adversário pronto. '+(localReady?'Iniciando duelo.':'Prepare sua puxada.');
+      if(online.host)startOnline();if(!battle)arenaPage();
+    }else if(msg.type==='start'&&!online.host&&localReady&&validRemoteBuild(msg.host?.build)&&validIndex(msg.arena,Spin.arenas)){
+      arenaId=msg.arena;cpuBuild=Spin.copy({...msg.host.build,name:'Adversário'});
+      battle=Spin.newBattle(localReady.build,cpuBuild,arena(),localReady.power,localReady.angle);battle.online=true;acc=0;arenaPage();
+    }else if(msg.type==='action'&&online.host&&battle&&!battle.result&&['boost','guard','dodge','beast'].includes(msg.action)){
+      Spin.action(battle,msg.action,'cpu');
+    }else if(msg.type==='state'&&!online.host&&battle&&msg.state){
+      const state=msg.state;
+      if(!Number.isFinite(state.time)||!state.player||!state.cpu)return;
+      const copy=(to,from)=>{for(const k of ['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown'])if(Number.isFinite(from[k]))to[k]=from[k];};
+      copy(battle.player,state.cpu);copy(battle.cpu,state.player);
+      battle.time=state.time;battle.hits=state.hits;battle.beastUsed=state.cpuBeastUsed;battle.cpuBeastUsed=state.beastUsed;
+      battle.events=Array.isArray(state.events)?state.events.map(e=>({...e,actor:e.actor==='player'?'cpu':e.actor==='cpu'?'player':e.actor})):[];
+      if(state.result&&!battle.result){
+        battle.result={...state.result,winner:state.result.winner==='player'?'cpu':state.result.winner==='cpu'?'player':'draw'};
+        const loser=state.finalEvent?.loser;
+        battle.finalEvent={...state.finalEvent,loser:loser==='player'?'cpu':loser==='cpu'?'player':loser};
+        arenaPage();
+      }
+    }
+  }
+  function createOnline(host){
+    closeOnline();
+    const code=host?Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join(''):($('#room-code')?.value||'').trim().toUpperCase();
+    if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){onlineStatus='Digite um código válido de seis caracteres.';arenaPage();return;}
+    online=new Spin.OnlineSession(status=>{onlineStatus=status;if(page==='arena'&&!battle)arenaPage();},onlineMessage);
+    online.open(code,host);
+    arenaPage();
+  }
+  function battleAction(action){
+    if(online&&!online.host){online.send({type:'action',action});return true;}
+    return Spin.action(battle,action);
+  }
   const nr=(v)=>Math.round(Math.max(0,Math.min(100,v)));
   const labels=[['attack','Ataque'],['defense','Defesa'],['speed','Mobilidade'],['stamina','Fôlego'],['stability','Trava']];
   const rigSlots=[{name:'Lançador',options:Spin.launchers},{name:'Corda',options:Spin.cords}];
@@ -122,7 +185,8 @@
     const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2. A esquiva custa 4 de giro e recarrega em 2,4 s.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+button('dodge','Esquiva · E')+button('beast','Invocar '+Spin.beastOf(b).name)+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
-    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':setup)+'</section></div>';
+    const lobby='<section class="online-lobby"><h2>Duelo online</h2>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</section>';
+    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup.replace(selector('Adversário','rival',Spin.presets,rivalId),'')):''):setup)+(!battle?lobby:'')+'</section></div>';
     hud();
   }
   function hud(){
@@ -152,6 +216,13 @@
     Spin.audio.unlock();
     if(pullStart===null){Spin.audio.play('pull');pullStart=performance.now();arenaPage();return;}
     const p=Spin.pull(build(),(performance.now()-pullStart)/1000,aim);
+    if(online){
+      if(!online.connected||localReady)return;
+      localReady={build:Spin.copy(build()),power:p.power,angle:p.angle};
+      online.send({type:'ready',...localReady});
+      pullStart=null;onlineStatus='Aguardando o lançamento do adversário…';
+      if(online.host)startOnline();if(!battle)arenaPage();return;
+    }
     release={pull:p,start:performance.now(),duration:reduced.matches?140:760};
     Spin.audio.play('release',p.power);
     launchText=(p.perfect?'Puxada perfeita!':'Lançado!')+' Força '+Math.round(p.power*100)+'% · entrada '+Math.round(p.angle)+'°.';
@@ -161,6 +232,7 @@
   function route(){
     const dest=location.hash.slice(1);
     page=['inicio','oficina','arena'].includes(dest)?dest:'inicio';
+    closeOnline();
     if(page==='arena')cpuBuild=rollRival();
     battle=null;release=null;pullStart=null;acc=0;drag=null;
     for(const a of document.querySelectorAll('nav a')){if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
@@ -190,10 +262,13 @@
     else if(d.option!==undefined){const b=build();if(slot<6)b.parts[slot]=+d.option;else b[slot===6?'launcher':'cord']=+d.option;persist();workshop();$('[data-option="'+d.option+'"]').focus();}
     else if(d.color!==undefined){build().color=Spin.colors[+d.color];persist();workshop();$('[data-color="'+d.color+'"]').focus();}
     else if(d.do==='explode'){exploded=!exploded;workshop();$('[data-do="explode"]').focus();}
+    else if(d.do==='online-host')createOnline(true);
+    else if(d.do==='online-join')createOnline(false);
+    else if(d.do==='online-close'){closeOnline();arenaPage();}
     else if(d.do==='pull')launch();
-    else if(d.do==='retry'){cpuBuild=rollRival();battle=null;pullStart=null;arenaPage();}
+    else if(d.do==='retry'){closeOnline();cpuBuild=rollRival();battle=null;pullStart=null;arenaPage();}
     else if(d.do==='skip'){battle.cinematic=null;arenaPage();}
-    else if(d.do==='beast'&&Spin.action(battle,'beast')){
+    else if(d.do==='beast'&&battleAction('beast')){
       const f=Spin.beastOf(build()),fx=document.createElement('div');
       fx.className='summoning';fx.style.setProperty('--aura',f.color);
       fx.innerHTML='<div class="spirit">'+Spin.sigil(f)+'</div><strong>'+f.skill+'</strong>';
@@ -207,7 +282,7 @@
       $('.board').append(fx);Spin.audio.play('boost');hud();
       setTimeout(()=>fx.remove(),3200);
     }
-    else if(d.do){if(Spin.action(battle,d.do))Spin.audio.play(d.do);hud();}
+    else if(d.do){if(battleAction(d.do))Spin.audio.play(d.do);hud();}
   });
   app.addEventListener('input',e=>{
     if(e.target.id==='aim'){aim=+e.target.value;$('#degrees').textContent=aim+'°';}
@@ -232,7 +307,7 @@
   window.addEventListener('keydown',e=>{
     if(page!=='arena'||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,a'))return;
     if(battle&&!battle.result&&(e.code==='Space'||e.code==='KeyG'||e.code==='KeyE')){
-      e.preventDefault();const action=e.code==='Space'?'boost':e.code==='KeyE'?'dodge':'guard';if(Spin.action(battle,action))Spin.audio.play(action);hud();
+      e.preventDefault();const action=e.code==='Space'?'boost':e.code==='KeyE'?'dodge':'guard';if(battleAction(action))Spin.audio.play(action);hud();
     }else if(!battle&&e.code==='Space'&&!e.target.matches('button')){e.preventDefault();launch();}
   });
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -263,7 +338,7 @@
         battle=Spin.newBattle(Spin.copy(build()),Spin.copy(rivals()),arena(),power,angle);
         release=null;acc=0;arenaPage();
       }
-      if(arenaReady&&battle&&!battle.result){
+      if(arenaReady&&battle&&!battle.result&&(!online||online.host)){
         const previousHits=battle.hits;
         acc+=dt;
         while(acc>=1/120&&!battle.result){Spin.step(battle,1/120);acc-=1/120;}
@@ -271,6 +346,7 @@
           const impact=battle.events.findLast(event=>event.type==='impact');
           Spin.audio.play('impact',impact.intensity);
         }
+        if(online&&online.host&&(now-lastSync>50||battle.result)){online.send({type:'state',state:snapshotOnline(battle)});lastSync=now;}
         if(battle.result){
           Spin.audio.play('finish',battle.result.reason);
           total++;if(battle.result.winner==='player')wins++;persist();
@@ -281,6 +357,7 @@
         }
         else if(now-hudAt>80){hud();hudAt=now;}
       }
+      if(online&&!online.host&&battle&&!battle.result&&now-hudAt>80){hud();hudAt=now;}
       if(pullStart!==null){const p=Spin.pull(build(),(now-pullStart)/1000,aim);$('#marker').style.left=(100*p.mark)+'%';}
       let view=battle;
       if(arenaReady&&battle?.cinematic){
