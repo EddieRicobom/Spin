@@ -15,8 +15,10 @@
   let wins=Number.isSafeInteger(save.wins)&&save.wins>=0?save.wins:0;
   let total=Number.isSafeInteger(save.total)&&save.total>=wins?save.total:wins;
   const build=()=>builds[active];
+  let muted=save.muted===true, release=null;
+  Spin.audio.setMuted(muted);
   function persist(){
-    try{localStorage.setItem(key,JSON.stringify({builds,active,wins,total}));}catch{}
+    try{localStorage.setItem(key,JSON.stringify({builds,active,wins,total,muted}));}catch{}
     $('#record').textContent=wins+' V / '+(total-wins)+' D/E';
     $('#record').title=wins+' vitórias em '+total+' duelos';
   }
@@ -58,7 +60,7 @@
     const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+'</div><p class="note info">As aberturas em coral permitem expulsar o rival.</p>';
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
-    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"><canvas aria-label="Arena de duelo"></canvas></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):setup)+'</section></div>';
+    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"><canvas aria-label="Arena de duelo"></canvas></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':setup)+'</section></div>';
     hud();
   }
   function hud(){
@@ -74,10 +76,12 @@
     }
   }
   function launch(){
-    if(page!=='arena'||battle)return;
-    if(pullStart===null){pullStart=performance.now();arenaPage();return;}
+    if(page!=='arena'||battle||release)return;
+    Spin.audio.unlock();
+    if(pullStart===null){Spin.audio.play('pull');pullStart=performance.now();arenaPage();return;}
     const p=Spin.pull(build(),(performance.now()-pullStart)/1000,aim);
-    battle=Spin.newBattle(Spin.copy(build()),Spin.copy(rivals()),arena(),p.power,p.angle);
+    release={pull:p,start:performance.now(),duration:reduced.matches?140:760};
+    Spin.audio.play('release',p.power);
     launchText=(p.perfect?'Puxada perfeita!':'Lançado!')+' Força '+Math.round(p.power*100)+'% · entrada '+Math.round(p.angle)+'°.';
     pullStart=null;acc=0;last=performance.now();arenaPage();
   }
@@ -85,14 +89,15 @@
   function route(){
     const dest=location.hash.slice(1);
     page=['inicio','oficina','arena'].includes(dest)?dest:'inicio';
-    battle=null;pullStart=null;acc=0;drag=null;
+    battle=null;release=null;pullStart=null;acc=0;drag=null;
     for(const a of document.querySelectorAll('nav a')){if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
     render();window.scrollTo(0,0);
   }
   app.addEventListener('click',e=>{
     const el=e.target.closest('button');if(!el)return;
     const d=el.dataset;
-    if(d.build!==undefined){active=+d.build;persist();render();}
+    if(d.do==='sound'){muted=!muted;Spin.audio.setMuted(muted);if(!muted){Spin.audio.unlock();Spin.audio.play('pull');}persist();el.textContent=muted?'Som desligado':'Som ligado';el.setAttribute('aria-pressed',String(!muted));}
+    else if(d.build!==undefined){active=+d.build;persist();render();}
     else if(d.slot!==undefined){slot=+d.slot;workshop();}
     else if(d.option!==undefined){const b=build();if(slot<6)b.parts[slot]=+d.option;else b[slot===6?'launcher':'cord']=+d.option;persist();workshop();}
     else if(d.color!==undefined){build().color=Spin.colors[+d.color];persist();workshop();}
@@ -100,7 +105,7 @@
     else if(d.do==='pull')launch();
     else if(d.do==='retry'){battle=null;pullStart=null;arenaPage();}
     else if(d.do==='skip'){battle.cinematic=null;arenaPage();}
-    else if(d.do){Spin.action(battle,d.do);hud();}
+    else if(d.do){if(Spin.action(battle,d.do))Spin.audio.play(d.do);hud();}
   });
   app.addEventListener('input',e=>{
     if(e.target.id==='aim'){aim=+e.target.value;$('#degrees').textContent=aim+'°';}
@@ -123,7 +128,7 @@
   window.addEventListener('keydown',e=>{
     if(page!=='arena'||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,a'))return;
     if(battle&&!battle.result&&(e.code==='Space'||e.code==='KeyG')){
-      e.preventDefault();Spin.action(battle,e.code==='Space'?'boost':'guard');hud();
+      e.preventDefault();const action=e.code==='Space'?'boost':'guard';if(Spin.action(battle,action))Spin.audio.play(action);hud();
     }else if(!battle&&e.code==='Space'&&!e.target.matches('button')){e.preventDefault();launch();}
   });
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -132,10 +137,21 @@
     const dt=Math.min(.08,Math.max(0,(now-(last||now))/1000));last=now;
     const canvas=app.querySelector('canvas');
     if(page==='arena'){
+      if(release && now-release.start>=release.duration){
+        const {power,angle}=release.pull;
+        battle=Spin.newBattle(Spin.copy(build()),Spin.copy(rivals()),arena(),power,angle);
+        release=null;acc=0;arenaPage();
+      }
       if(battle&&!battle.result){
+        const previousHits=battle.hits;
         acc+=dt;
         while(acc>=1/120&&!battle.result){Spin.step(battle,1/120);acc-=1/120;}
+        if(battle.hits!==previousHits){
+          const impact=battle.events.findLast(event=>event.type==='impact');
+          Spin.audio.play('impact',impact.intensity);
+        }
         if(battle.result){
+          Spin.audio.play('finish',battle.result.reason);
           total++;if(battle.result.winner==='player')wins++;persist();
           if(!reduced.matches && battle.history?.length>1){
             battle.cinematic={elapsed:0,duration:5.2,result:battle.result};
@@ -167,7 +183,13 @@
           view={...battle,player:interpolate('player'),cpu:interpolate('cpu')};
         }
       }
-      Spin.arenaView(app.querySelector('canvas'),view,arena(),build(),rivals());
+      const arenaCanvas=app.querySelector('canvas');
+      Spin.arenaView(arenaCanvas,view,arena(),build(),rivals(),pullStart!==null||!!release);
+      if(release){
+        Spin.drawLaunch(arenaCanvas,build(),release.pull.mark,(now-release.start)/release.duration,release.pull.angle);
+      }else if(pullStart!==null){
+        Spin.drawLaunch(arenaCanvas,build(),Spin.pull(build(),(now-pullStart)/1000,aim).mark,null,aim);
+      }
     }else if(canvas){
       if(!drag&&!reduced.matches)rot+=dt*.43;
       Spin.preview(canvas,build(),rot,page==='oficina'&&exploded?.23:0,page==='oficina'?pitch:.64);

@@ -8,8 +8,8 @@ Jogo de duelos de piões para navegador, com modelos 3D gerados por código. Par
 
 1. Escolha um dos três conjuntos na garagem. Cada um guarda sua própria montagem.
 2. Na oficina, alterne entre núcleo, anel, disco, mecanismo, eixo e ponta. Arraste o modelo para inspecioná-lo ou use **Separar peças**. As mudanças ficam salvas no navegador.
-3. Escolha também o lançador e a corda. **Torque + Chicote** dá a maior força e exige precisão. **Mira + Longa** oferece uma janela maior e desvio pequeno.
-4. Entre na arena, escolha estádio, adversário e ângulo. Clique em **Preparar puxada** e depois em **Soltar corda** quando o marcador entrar na faixa verde.
+3. Cada encaixe tem cinco opções. Escolha também entre quatro lançadores e quatro cordas. **Torque + Chicote** dá a maior força e exige precisão. **Mira + Longa** oferece uma janela maior e desvio pequeno.
+4. Entre na arena, escolha estádio, adversário e ângulo. Clique em **Preparar puxada** e depois em **Soltar corda** quando o marcador entrar na faixa verde. A corda acompanha a puxada e o pião cai do lançador para a arena. O botão de som guarda sua preferência para o próximo duelo.
 5. Use **Impulso** ou Espaço para investir contra o adversário, e **Guarda** ou G para amortecer um choque. Ambos custam giro e têm recarga. O contorno verde identifica seu pião. As aberturas em coral são saídas.
 6. A rodada acaba por saída, desmonte ou fim do giro. Dois piões eliminados no mesmo passo empatam. Use **Jogar de novo** para outra puxada.
 

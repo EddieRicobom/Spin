@@ -99,3 +99,5 @@ Na entrega, marque o ID neste arquivo com o commit e a evidência do aceite. Se 
 **Prompt inicial para colar em outra IA**
 
 > Trabalhe no repositório EddieRicobom/Spin. Leia AGENTS.md e ROADMAP.md, confira o HEAD e escolha a primeira tarefa pendente cujas dependências estejam prontas. Comece por A1 se ela ainda estiver aberta. Reproduza o comportamento atual, implemente o menor incremento jogável descrito no item e valide seus critérios de aceite. Preserve as montagens antigas, os seis encaixes, lançador e corda independentes, os modelos procedurais e o acesso pelo GitHub Pages em /Spin/. Entregue o ID, o commit, os testes realmente executados, qualquer limitação encontrada e o próximo item disponível.
+
+**Progresso em C2 e D3.** A puxada em dois cliques agora anima a corda e a soltura do pião. Os sons sintetizados acompanham ações, impactos e eliminações, com preferência de som salva. O fluxo até a revanche passou no Chromium em 390 × 844 e 1440 × 900. O gesto contínuo de segurar e soltar permanece pendente em C2.

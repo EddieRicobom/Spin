@@ -13,3 +13,23 @@ main{padding:32px 0 50px}h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.07}h1,.hero 
 @media(max-width:760px){header{gap:10px;min-height:62px}nav{gap:0}nav a{font-size:.88rem;padding:7px 9px}.record{font-size:.72rem}.split{grid-template-columns:1fr}.hero{grid-template-columns:1fr;min-height:0}.hero .stage{height:220px;grid-row:1}.lead{padding:0 24px 28px}.hero h1 span{display:inline}.hero h1{font-size:clamp(3rem,12vw,4.8rem)}.lead p{margin:12px 0 16px;max-width:100%}.squad{grid-template-columns:1fr}.preset{padding:12px 16px}.section-title{margin-top:22px}.bench .stage{height:270px}.panel{padding:16px}.tag{bottom:10px;right:15px}main{padding-top:16px}.titlebar{align-items:flex-start}.board{height:340px}.arena-layout{gap:12px}.brand i{font-size:28px}.brand{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 .rig{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin-top:16px}.rig>div:first-child{width:42%;max-width:170px}.rig svg{display:block;width:100%;height:auto}.rig small{display:block;color:var(--muted);font-size:.76rem}.pull{height:18px;background:#343747;border-radius:5px;position:relative;margin:10px 0 14px}.pull i{height:100%;background:#86b951;position:absolute}.pull b{position:absolute;left:0;height:24px;top:-3px;width:4px;background:white;border:1px solid #12121a}.inspect canvas{touch-action:none;cursor:grab}.inspect canvas:active{cursor:grabbing}
+
+/* Give the arena the primary surface and keep controls within reach. */
+main:has(.arena-layout){width:min(1580px,97vw);padding-top:16px}
+main:has(.arena-layout) .titlebar{margin-bottom:12px}
+main:has(.arena-layout) h1{font-size:clamp(2rem,4vw,3.3rem)}
+.arena-layout{grid-template-columns:minmax(0,1fr) clamp(248px,23vw,325px);gap:14px}
+.arena-layout>section{min-width:0}
+.arena-layout .board{height:clamp(390px,69vh,810px);border-color:#52576c;border-radius:12px;background:#0b101b}
+.arena-layout .hud{padding:10px 14px;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:#191d29}
+.arena-layout .panel{padding:clamp(14px,1.5vw,22px)}
+.arena-controls button{min-height:46px}
+@media(max-width:760px){
+  main:has(.arena-layout){width:97vw;padding-top:8px}
+  main:has(.arena-layout) .titlebar{margin:0 5px 8px}
+  .arena-layout{grid-template-columns:minmax(0,1fr);gap:5px}
+  .arena-layout .board{height:clamp(245px,71vw,485px);min-height:0}
+  .arena-layout .hud{gap:10px;padding:6px 9px}
+  .arena-layout .info{margin:6px 0}
+  .arena-controls{display:grid;grid-template-columns:1fr 1fr}
+}
