@@ -123,3 +123,24 @@ main:has(.workshop-layout){width:min(1440px,96vw)}
 .launch-aim{display:flex;justify-content:space-between;align-items:center;font-weight:750;margin:14px 0 2px}.launch-aim output{color:var(--lime);font:700 1.15rem Consolas,monospace}.aim-labels{display:flex;justify-content:space-between;color:#9aa8b6;font:.6rem Consolas,monospace;letter-spacing:.06em}.launch-meter{margin-top:18px;padding:14px;border:1px solid #425261;background:#151e29;border-radius:10px}.launch-meter-label{display:grid;gap:3px}.launch-meter-label small{color:#afbfbd}.launch-meter .pull{margin:13px 0 5px;height:20px}.launch-setup>[data-do=pull]{width:100%;min-height:54px;margin-top:12px;font-size:1rem}.launch-rig{margin:10px 0;color:#aab7c1;font-size:.8rem;text-align:center}.launch-settings{margin-top:14px;border:1px solid #40515e;border-radius:8px;background:#18232e}.launch-settings summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;list-style:none}.launch-settings summary::-webkit-details-marker{display:none}.launch-settings summary small,.launch-settings summary strong{display:block}.launch-settings summary small{color:#91a8af;font:.62rem Consolas,monospace;letter-spacing:.1em;margin-bottom:4px}.launch-settings summary strong{font-size:.85rem}.settings-edit{color:#c6ed78;font-size:.78rem}.settings-content{padding:0 12px 12px;border-top:1px solid #40515e}.online-lobby summary{cursor:pointer;font-weight:750;color:#d8e8ea}.online-lobby[open] summary{margin-bottom:10px}
 @media(max-width:760px){.arena-layout .panel:has(.launch-setup){padding:12px}.launch-aim{margin-top:2px}.launch-meter{margin-top:12px;padding:10px 12px}.launch-meter .pull{margin-top:9px}.launch-setup>[data-do=pull]{min-height:54px}.launch-settings{margin-top:8px}.online-lobby{margin-top:12px;padding-top:12px}.arena-layout .board{height:clamp(210px,60vw,380px)}}
 .prize-panel{margin:18px 0;padding:18px;border:1px solid #829c57;border-radius:12px;background:#18252b}.prize-panel p{margin:8px 0 14px;color:#b8c9c7}.prize-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.prize-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:8px;background:#1d2d37;min-width:0}.prize-card canvas{width:100%;height:140px;display:block;background:radial-gradient(circle,#324b52,#14222b);border-radius:6px}.prize-card span{display:grid;gap:4px;padding:5px}.prize-card small{color:#bed0c9;font-size:.72rem;font-weight:400}.prize-card strong{font-size:1rem}.choice:disabled{opacity:.52}.choice:disabled .part-thumb{filter:grayscale(1)}@media(max-width:760px){.prize-list{grid-template-columns:1fr}.prize-card{display:grid;grid-template-columns:100px 1fr;gap:8px}.prize-card canvas{height:100px}}
+
+/* A arena ocupa o espaço principal durante o combate no celular. */
+@media(max-width:760px){
+  main:has(.battle-active){width:100%;padding:4px 8px 12px}
+  main:has(.battle-active) .titlebar{margin:0 2px 5px;align-items:center}
+  main:has(.battle-active) .titlebar h1{font-size:1.3rem;letter-spacing:-.03em}
+  main:has(.battle-active) .titlebar .sub{display:none}
+  main:has(.battle-active) .titlebar button{font-size:.7rem;padding:6px 9px}
+  .battle-active{gap:5px}
+  .battle-active .hud{margin:0 0 4px;padding:5px 8px;gap:8px}
+  .battle-active .hud small{font-size:.68rem;gap:2px}
+  .battle-active .hud .track{height:5px;margin-top:2px}
+  .battle-active .board{height:clamp(290px,52vh,540px);min-height:0}
+  .battle-active #roundInfo{font-size:.67rem;margin:3px 4px}
+  .battle-active>.panel{padding:7px;border-radius:10px}
+  .battle-active>.panel>h2,.battle-active>.panel>.launch-feedback,.battle-active>.panel>.note{display:none}
+  .battle-active .arena-controls{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .battle-active .arena-controls button,.battle-active .arena-controls button:first-child{grid-column:auto;min-height:46px;padding:7px 5px;font-size:.79rem;line-height:1.15}
+  .battle-active .summoning strong{position:absolute;bottom:8px;margin:0;font-size:.85rem;background:#0d1929d9;padding:4px 10px;border-radius:5px}
+  .battle-active .spirit{width:clamp(72px,20vw,120px)}
+}
