@@ -15,7 +15,7 @@
     const drop=reduced.matches?release:release*release;
     const offset=Math.sin(angle*Math.PI/180)*.085;
     const center=[spawnX+offset*(1-drop),0,restingZ+.22*(1-drop)];
-    renderer.top(build,center,topRadius,reduced.matches?.6:fraction*9+release*14);
+    renderer.top(build,center,topRadius,reduced.matches?.6:fraction*9+release*25.2);
     // Aim ticks follow the chosen launch angle. Their spacing opens on release.
     const heading=angle*Math.PI/180,dx=Math.cos(heading),dy=Math.sin(heading);
     for(let tick=0;tick<5;tick++){

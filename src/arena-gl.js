@@ -324,6 +324,7 @@
     const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     units.forEach((t,i)=>{
       if(i===0&&(hidePlayer||launch))return;
+      const visualAngle=battle&&!calm?t.angle*1.8:t.angle;
       const foot=floorHeight(arena,t.x,t.y), size=.10;
       const baseZ=t.z??foot, center=[t.x,t.y,baseZ+topMesh(state,t.build).height*size*.5];
       const col=t.dodgeTime>0?'#c7a1ff':i?'#ff846b':'#d0fc63';
@@ -355,7 +356,7 @@
         const radius=(t.radius||.10)*1.08, z=baseZ+.085;
         const arcLength=.18+Math.min(1,t.spin/t.launchSpin)*.42;
         for(let arc=0;arc<3;arc++){
-          const start=t.angle+arc*TAU/3;
+          const start=visualAngle+arc*TAU/3;
           for(let j=0;j<4;j++){
             const a=start+arcLength*j/4,b=start+arcLength*(j+1)/4;
             tube(graphics,[t.x+radius*Math.cos(a),t.y+radius*Math.sin(a),z],
@@ -400,7 +401,7 @@
       const broken=eliminated && t.lock<=0;
       const settle=eliminated?(cinema?burst:1):0;
       const tip=eliminated && !broken && t.spin<=0?settle*.98:0;
-      const turn=t.angle+(eliminated && !broken && cinema?settle*(2-settle)*.8:0);
+      const turn=visualAngle+(eliminated && !broken && cinema?settle*(2-settle)*.8:0);
       topDraws.push([t.build,center,size,turn,(t.leanX||0)+tip,t.leanY||0,broken?settle:0]);
     });
     if(hit && phase<1){
