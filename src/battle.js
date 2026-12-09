@@ -5,7 +5,7 @@
   Spin.floorZ=(arena,x,y)=>arena.slope*.5*(x*x+y*y);
   function top(build,x,vx,vy,charge) {
     const stats=Spin.stats(build);
-    const launchSpin=1.6*(74+26*charge);
+    const launchSpin=2.4*(74+26*charge);
     return {build,stats,body:Spin.contactBody(build),x,y:0,vx,vy,launchSpin,spin:launchSpin,lock:100,radius:.10*stats.radius,
       z:0,vz:0,leanX:0,leanY:0,leanVX:0,leanVY:0,grounded:true,angle:0,cooldown:0,guard:0,guardCooldown:0,dodgeCooldown:0,dodgeTime:0,knockback:0,orbit:x<0?1:-1};
   }
@@ -117,7 +117,7 @@
     a.leanX=Math.max(-.7,Math.min(.7,a.leanX+a.leanVX*dt));
     a.leanY=Math.max(-.7,Math.min(.7,a.leanY+a.leanVY*dt));
     a.spin=Math.max(0,a.spin-(1.65-a.stats.stamina*.009+Math.hypot(a.vx,a.vy)*.28)*dt);
-    a.angle+=a.spin*.16*dt;
+    a.angle+=a.spin*Spin.angularSpeedPerSpin*dt;
     a.cooldown=Math.max(0,a.cooldown-dt);a.guard=Math.max(0,a.guard-dt);a.guardCooldown=Math.max(0,a.guardCooldown-dt);
     a.dodgeTime=Math.max(0,a.dodgeTime-dt);a.dodgeCooldown=Math.max(0,a.dodgeCooldown-dt);
     a.knockback=Math.max(0,a.knockback-dt);
@@ -170,7 +170,7 @@
     const distance=Math.hypot(a.x-b.x,a.y-b.y);
     const travel=Math.hypot(a.vx-b.vx,a.vy-b.vy);
     const near=distance<a.body.bound+b.body.bound+travel*dt+.01;
-    const sweep=travel+Math.abs(a.vz-b.vz)+.16*(a.spin*a.body.bound+b.spin*b.body.bound);
+    const sweep=travel+Math.abs(a.vz-b.vz)+Spin.angularSpeedPerSpin*(a.spin*a.body.bound+b.spin*b.body.bound);
     const steps=near?Math.min(24,Math.max(1,Math.ceil(sweep*dt/.006))):1;
     for(let sub=0;sub<steps;sub++){
       move(a,b,m.arena,dt/steps);move(b,a,m.arena,dt/steps);

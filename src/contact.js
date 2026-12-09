@@ -1,6 +1,7 @@
 // Rounded contact samples follow the exposed rims. Distances are arena radii.
 (() => {
   const scale=.1;
+  Spin.angularSpeedPerSpin=.16*2/3;
   const friction=[.32,.38,.25,.42,.30,.55];
   Spin.contactBody=function(build){
     const mesh=Spin.mesh(build), groups=[];
@@ -93,7 +94,7 @@
   function motion(t,c){
     const body=t.body,R=Spin.rotation(t.angle,t.leanX,t.leanY),axis=R.slice(6),offset=body.com-body.pivot;
     const arm=[c.x-t.x-axis[0]*offset,c.y-t.y-axis[1]*offset,c.z-t.z-body.pivot-axis[2]*offset];
-    const omega=axis.map((x,i)=>x*t.spin*.16+[t.leanVX,t.leanVY,0][i]);
+    const omega=axis.map((x,i)=>x*t.spin*Spin.angularSpeedPerSpin+[t.leanVX,t.leanVY,0][i]);
     const velocity=cross(omega,arm).map((x,i)=>x+[t.vx,t.vy,t.vz][i]);
     return {t,body,axis,arm,velocity};
   }
@@ -110,7 +111,7 @@
     t.vx+=j[0]/body.mass;t.vy+=j[1]/body.mass;t.vz+=j[2]/body.mass;
     t.leanVX+=angular[0]-axis[0]*twist;t.leanVY+=angular[1]-axis[1]*twist;
     // The spin meter absorbs only part of the instantaneous shell twist.
-    t.spin=Math.max(0,t.spin+twist*.09/.16);
+    t.spin=Math.max(0,t.spin+twist*.09/Spin.angularSpeedPerSpin);
   }
   Spin.resolveContact=function(a,b,c){
     const n=[c.nx,c.ny,c.nz],ma=motion(a,c),mb=motion(b,c);

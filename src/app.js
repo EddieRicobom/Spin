@@ -25,7 +25,13 @@
   }
   let page='',slot=1,exploded=false,rot=.8,pitch=.65,drag=null,previewOption=null;
   let arenaId=0,rivalId=1,aim=8,battle=null,pullStart=null,launchText='',last=0,acc=0;
-  const rivals=()=>Spin.presets[rivalId], arena=()=>Spin.arenas[arenaId];
+  function rollRival(){
+    const rival=Spin.copy(Spin.presets[rivalId]);
+    rival.parts=Spin.slots.map(slot=>Math.floor(Math.random()*slot.options.length));
+    return rival;
+  }
+  let cpuBuild=rollRival();
+  const rivals=()=>cpuBuild, arena=()=>Spin.arenas[arenaId];
   const nr=(v)=>Math.round(Math.max(0,Math.min(100,v)));
   const labels=[['attack','Ataque'],['defense','Defesa'],['speed','Mobilidade'],['stamina','Fôlego'],['stability','Trava']];
   const rigSlots=[{name:'Lançador',options:Spin.launchers},{name:'Corda',options:Spin.cords}];
@@ -112,7 +118,7 @@
   }
   function arenaPage(){
     const b=build(),r=rivals(), rig=Spin.rig(b), fighting=battle&&!battle.result;
-    const setup=selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+selector('Adversário','rival',Spin.presets,rivalId)+'<label class="field">Ângulo de entrada <output id="degrees">'+aim+'°</output><input id="aim" aria-label="Ângulo de entrada" type="range" min="-55" max="55" value="'+aim+'"></label>'+rigCard(b)+'<p class="note info">Solte quando o marcador entrar na faixa verde.</p><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div>'+button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true);
+    const setup=selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+selector('Adversário','rival',Spin.presets,rivalId)+'<p class="note">A IA sorteia as seis peças a cada duelo.</p>'+'<label class="field">Ângulo de entrada <output id="degrees">'+aim+'°</output><input id="aim" aria-label="Ângulo de entrada" type="range" min="-55" max="55" value="'+aim+'"></label>'+rigCard(b)+'<p class="note info">Solte quando o marcador entrar na faixa verde.</p><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div>'+button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true);
     const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2. A esquiva custa 4 de giro e recarrega em 2,4 s.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+button('dodge','Esquiva · E')+button('beast','Invocar '+Spin.beastOf(b).name)+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
@@ -155,6 +161,7 @@
   function route(){
     const dest=location.hash.slice(1);
     page=['inicio','oficina','arena'].includes(dest)?dest:'inicio';
+    if(page==='arena')cpuBuild=rollRival();
     battle=null;release=null;pullStart=null;acc=0;drag=null;
     for(const a of document.querySelectorAll('nav a')){if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
     render();window.scrollTo(0,0);
@@ -184,7 +191,7 @@
     else if(d.color!==undefined){build().color=Spin.colors[+d.color];persist();workshop();$('[data-color="'+d.color+'"]').focus();}
     else if(d.do==='explode'){exploded=!exploded;workshop();$('[data-do="explode"]').focus();}
     else if(d.do==='pull')launch();
-    else if(d.do==='retry'){battle=null;pullStart=null;arenaPage();}
+    else if(d.do==='retry'){cpuBuild=rollRival();battle=null;pullStart=null;arenaPage();}
     else if(d.do==='skip'){battle.cinematic=null;arenaPage();}
     else if(d.do==='beast'&&Spin.action(battle,'beast')){
       const f=Spin.beastOf(build()),fx=document.createElement('div');
@@ -209,7 +216,7 @@
     if(e.target.id==='beast'){build().beast=+e.target.value;persist();workshop();$('#beast').focus();return;}
     if(e.target.id==='map'||e.target.id==='rival'){
       if(e.target.id==='beast'){build().beast=+e.target.value;persist();workshop();$('#beast').focus();return;}
-    if(e.target.id==='map')arenaId=+e.target.value;else rivalId=+e.target.value;
+    if(e.target.id==='map')arenaId=+e.target.value;else {rivalId=+e.target.value;cpuBuild=rollRival();}
       const id=e.target.id;pullStart=null;arenaPage();$('#'+id).focus();
     }
   });
