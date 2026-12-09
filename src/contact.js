@@ -69,17 +69,21 @@
     }
   }
   Spin.findContact=function(a,b){
-    if(Math.hypot(b.x-a.x,b.y-a.y)>a.body.bound+b.body.bound)return null;
+    const dx=b.x-a.x,dy=b.y-a.y,bound=a.body.bound+b.body.bound;
+    if(dx*dx+dy*dy>bound*bound)return null;
     transform(a);transform(b);
     let best=null,depth=0;
     for(const p of a.body.groups)for(const q of b.body.groups){
       if(p.worldLow>q.worldHigh||q.worldLow>p.worldHigh)continue;
       const r=p.radius+q.radius,u=p.world,v=q.world;
       for(let i=0;i<u.length;i+=3){
-        if(Math.hypot(u[i]-b.x,u[i+1]-b.y)>b.body.bound+p.radius)continue;
+        const bx=u[i]-b.x,by=u[i+1]-b.y,reach=b.body.bound+p.radius;
+        if(bx*bx+by*by>reach*reach)continue;
         for(let j=0;j<v.length;j+=3){
-          const dx=v[j]-u[i],dy=v[j+1]-u[i+1],dz=v[j+2]-u[i+2],d2=dx*dx+dy*dy+dz*dz;
-          if(depth>=r||d2>=(r-depth)**2||d2<1e-16)continue;
+          const dx=v[j]-u[i],dy=v[j+1]-u[i+1],dz=v[j+2]-u[i+2],limit=r-depth;
+          if(Math.abs(dx)>=limit||Math.abs(dy)>=limit||Math.abs(dz)>=limit)continue;
+          const d2=dx*dx+dy*dy+dz*dz;
+          if(d2>=limit*limit||d2<1e-16)continue;
           const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d;
           depth=r-d;
           const offset=p.radius-depth/2;

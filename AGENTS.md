@@ -8,7 +8,7 @@ Comece pelo [roadmap](ROADMAP.md). Ele identifica o commit de referência, a pri
 |---|---|---|
 | Uma peça ou atributo | `src/catalog.js` · `Spin.slots`, `Spin.stats` | `src/model.js` desenha o perfil e `src/battle.js` aplica o atributo. Alterações precisam chegar à oficina e ao duelo. |
 | Lançador e corda | `src/launcher.js` · `Spin.rig`, `Spin.pull` | `launch()` em `src/app.js` passa potência e ângulo a `Spin.newBattle`. Acessórios ficam fora das seis peças. |
-| Colisão, guarda, impulso ou vitória | `src/battle.js` · `Spin.newBattle`, `Spin.action`, `Spin.step` | `frame()` em `src/app.js` acumula tempo e avança a simulação em passos de 1/120 s. `src/arena-gl.js` desenha o resultado. |
+| Colisão, guarda, impulso ou vitória | `src/battle.js` · `Spin.newBattle`, `Spin.action`, `Spin.step` | `frame()` em `src/app.js` acumula tempo e avança a simulação em passos de 1/60 s. `src/arena-gl.js` desenha o resultado. |
 | Pião, arena ou câmera | `src/model.js` e `src/arena-gl.js` | A oficina usa `src/preview-gl.js`. Os dois renderizadores usam `Spin.mesh(build)`. O piso usa a mesma altura `Spin.floorZ(arena,x,y)` no motor e na cena. O contato entre piões usa contornos arredondados das seis peças em src/contact.js. |
 | Tela, navegação ou save | `src/app.js`, `index.html`, `style.css` | O roteamento usa hashes. O armazenamento usa `spin.garage.v1` por origem do navegador. |
 

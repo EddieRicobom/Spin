@@ -378,7 +378,7 @@
       const actor=i?'cpu':'player';
       if(battle&&!calm&&!cinema&&(t.dodgeTime>0||t.cooldown>1.85)){
         let head=[t.x,t.y,baseZ+.045];
-        for(let k=battle.history.length-1;k>=0&&battle.time-battle.history[k].time<.22;k-=3){
+        for(let k=battle.history.length-1;k>=0&&battle.time-battle.history[k].time<.22;k-=2){
           const past=battle.history[k][actor],tail=[past.x,past.y,past.z+.045];
           const side=unit([tail[1]-head[1],head[0]-tail[0],0]);
           const width=.022*(1-(battle.time-battle.history[k].time)/.22);

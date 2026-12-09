@@ -1,6 +1,7 @@
 // Arena units use a bowl radius of 1. Simulation runs at a fixed timestep.
 (() => {
 
+  Spin.physicsStep=1/60;
   Spin.atGate=(angle,arena)=>Math.cos((angle-arena.rotation)*arena.gates)>Math.cos(arena.opening*arena.gates);
   Spin.floorZ=(arena,x,y)=>arena.slope*.5*(x*x+y*y);
   function top(build,x,vx,vy,charge) {
@@ -133,7 +134,7 @@
     const factor=a.guard>0?.30:1;
     // Glancing contact scrubs spin. A committed approach can break a lock.
     const closingBlow=Math.max(0,speed-.55)*(.20+1.65*drive);
-    a.lock-=closingBlow*(4.2+b.stats.attack*.091)*(1.45-a.stats.stability*.009)*factor;
+    a.lock-=closingBlow*(3.36+b.stats.attack*.0728)*(1.45-a.stats.stability*.009)*factor;
     a.spin=Math.max(0,a.spin-speed*(.95+.55*drive)*(a.stats.damp?.54:1)*factor);
   }
   function loss(t){
@@ -165,7 +166,7 @@
     if(m.result)return;
     const a=m.player,b=m.cpu;
     m.history.push(snapshot(m));
-    if(m.history.length>120)m.history.shift();
+    while(m.history.length>1&&m.time-m.history[0].time>1)m.history.shift();
     m.time+=dt;m.aiTimer-=dt;m.contact=Math.max(0,m.contact-dt);m.flash=Math.max(0,m.flash-dt);
     if(!m.online&&m.aiTimer<=0)rivalAction(m);
     const distance=Math.hypot(a.x-b.x,a.y-b.y);

@@ -395,7 +395,7 @@
       if(arenaReady&&battle&&!battle.result&&(!online||online.host)){
         const previousHits=battle.hits;
         acc+=dt;
-        while(acc>=1/120&&!battle.result){Spin.step(battle,1/120);acc-=1/120;}
+        while(acc>=Spin.physicsStep&&!battle.result){Spin.step(battle,Spin.physicsStep);acc-=Spin.physicsStep;}
         if(battle.hits!==previousHits){
           const impact=battle.events.findLast(event=>event.type==='impact');
           Spin.audio.play('impact',impact.intensity);
@@ -419,7 +419,7 @@
         if(cinema.elapsed>=cinema.duration){battle.cinematic=null;arenaPage();}
         else {
           const history=battle.history;
-          const first=history[Math.max(0,history.length-73)];
+          const first=history.find(frame=>frame.time>=history[history.length-1].time-.6)||history[0];
           const finish=history[history.length-1];
           const progress=Math.min(1,cinema.elapsed/2.35);
           const target=first.time+(finish.time-first.time)*progress;

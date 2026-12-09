@@ -7,7 +7,7 @@ function run(ring, arena = 0, rival = 1) {
   build.parts[1] = ring;
   const pull = Spin.pull(build, 1.155, 0);
   const match = Spin.newBattle(build, Spin.presets[rival], Spin.arenas[arena], pull.power, pull.angle);
-  for (let i = 0; i < 14400 && !match.result; i++) Spin.step(match, 1 / 120);
+  for (let i = 0; i < 7200 && !match.result; i++) Spin.step(match, Spin.physicsStep);
   assert.ok(match.result, 'duel must finish');
   for (const top of [match.player, match.cpu]) {
     for (const key of ['x','y','z','spin','lock','leanX','leanY']) assert.ok(Number.isFinite(top[key]), key);
@@ -39,6 +39,6 @@ assert.equal(Spin.findContact(match.player, match.cpu), null);
 assert.ok(Spin.action(match,'guard'));
 assert.equal(Spin.action(match,'guard'), false);
 match.player.spin = match.cpu.spin = 0;
-Spin.step(match, 1/120);
+Spin.step(match, Spin.physicsStep);
 assert.equal(match.result.winner,'draw');
 console.log('36 matchups, repeatability, isolated ring geometry, vertical clearance, guard cooldown and simultaneous finish passed.');
