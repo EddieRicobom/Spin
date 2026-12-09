@@ -71,3 +71,39 @@ main:has(.workshop-layout){width:min(1440px,96vw)}
 .beast-select{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;display:grid;gap:8px}.beast-select div{display:flex;align-items:center;gap:12px}.beast-select svg{width:44px;height:44px}.summoning{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;pointer-events:none;color:var(--aura);background:radial-gradient(ellipse,transparent 35%,#10102199);animation:veil 3.2s both}.spirit{position:relative;width:clamp(96px,20vw,190px);aspect-ratio:1;filter:drop-shadow(0 0 12px var(--aura));animation:rise 3.2s ease-out both}.spirit svg{width:100%;height:100%}.spirit:before,.spirit:after{content:'';position:absolute;inset:-14%;border:3px dashed currentColor;border-radius:50%;animation:seal 3.2s ease-out both}.spirit:after{inset:-25%;border:2px dotted currentColor;animation-direction:reverse}.summoning strong{margin-top:2.5em;color:white;text-shadow:0 0 12px var(--aura);font-size:clamp(1rem,3vw,2rem)}@keyframes rise{from{transform:scale(.2) translateY(50%)}40%{transform:scale(1.1)}to{transform:scale(.96) translateY(-4%)}}@keyframes seal{from{transform:rotate(-100deg) scale(.45)}to{transform:rotate(50deg) scale(1.2)}}@keyframes veil{0%,100%{opacity:0}15%,80%{opacity:1}}@media(prefers-reduced-motion:reduce){.summoning,.spirit,.spirit:before,.spirit:after{animation:none}}
 .summoning>i{position:absolute;left:50%;top:44%;background:currentColor;width:5px;height:24px;box-shadow:0 0 10px currentColor;animation:spirit-burst 2.9s ease-out both}.summoning[data-element="Água"]>i{border-radius:80% 20% 60% 40%;height:15px}.summoning[data-element="Madeira"]>i{width:9px;border-radius:100% 0}.summoning[data-element="Terra"]>i{width:12px;height:14px;clip-path:polygon(20% 0,90% 20%,100% 70%,35% 100%,0 60%)}.summoning[data-element="Fogo"]>i{width:10px;height:32px;clip-path:polygon(50% 0,100% 80%,60% 100%,0 80%)}@keyframes spirit-burst{from{opacity:0;transform:rotate(var(--angle)) translateY(-12px) scale(.3)}25%{opacity:1}to{opacity:0;transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach))) scale(.8)}}@media(prefers-reduced-motion:reduce){.summoning>i{display:none}}
 .online-lobby{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}.online-lobby p{color:var(--muted);margin:8px 0}.online-lobby input{min-width:0;width:115px;padding:11px;background:#111a25;color:white;border:1px solid var(--line);border-radius:6px;text-transform:uppercase}
+
+/* Compact workshop layout keeps the model visible while browsing parts. */
+@media(max-width:760px){
+  main:has(.workshop-layout){width:min(100% - 20px,540px);padding-top:12px}
+  .workshop-title{align-items:center;gap:8px;margin-bottom:12px}
+  .workshop-title h1{font-size:2.35rem}
+  .workshop-title .sub{font-size:.8rem;line-height:1.25}
+  .workshop-title .workshop-eyebrow{font-size:.58rem;margin-bottom:4px}
+  .workshop-title .btn{flex:none;min-height:44px;padding:9px 12px}
+  .workshop-layout{display:flex;flex-direction:column;gap:10px}
+  .workshop-bench{display:contents}
+  .workshop-bench .stage{position:sticky;top:0;z-index:8;width:100%;height:clamp(210px,34vh,270px);min-height:210px;border:1px solid #506b75;border-radius:12px;box-shadow:0 7px 20px #060b11aa}
+  .workshop-bench .stage canvas{touch-action:pan-y}
+  .diagram-cross{width:185px;height:185px}
+  .diagram-header{top:12px;font-size:.58rem}
+  .diagram-caption{bottom:10px}.diagram-caption strong{font-size:.95rem}
+  .diagram-caption span,.inspect .tag{font-size:.62rem}
+  .workshop-components{order:1;width:100%;padding:14px}
+  .workshop-specs{order:2;width:100%;border:1px solid #435564!important;border-radius:12px!important}
+  .workshop-components .slots{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;scroll-snap-type:x proximity;margin:12px -4px 14px;padding:2px 4px 8px;overscroll-behavior-x:contain}
+  .workshop-components .slots button{flex:0 0 auto;scroll-snap-align:start}
+  .selected-detail{flex-direction:row;align-items:center;padding:10px 12px}
+  .selected-detail small{margin-bottom:3px}.selected-detail strong{font-size:1.05rem}
+  .part-measures{justify-content:flex-end;gap:4px}
+  .workshop-components .choice{min-height:72px}
+  .workshop-components .choices{gap:6px}
+  .workshop-components .separate{flex-wrap:wrap}
+  .workshop-specs .stats{gap:10px 16px}
+}
+@media(max-width:360px){
+  .workshop-title h1{font-size:2rem}
+  .workshop-title .sub{display:none}
+  .workshop-bench .stage{height:205px;min-height:205px}
+  .workshop-components .choice{grid-template-columns:58px minmax(0,1fr) 14px}
+  .part-thumb{width:58px;height:58px}.part-thumb canvas{width:56px;height:56px}
+}

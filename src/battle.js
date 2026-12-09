@@ -133,7 +133,7 @@
     const factor=a.guard>0?.30:1;
     // Glancing contact scrubs spin. A committed approach can break a lock.
     const closingBlow=Math.max(0,speed-.55)*(.20+1.65*drive);
-    a.lock-=closingBlow*(6+b.stats.attack*.13)*(1.45-a.stats.stability*.009)*factor;
+    a.lock-=closingBlow*(4.2+b.stats.attack*.091)*(1.45-a.stats.stability*.009)*factor;
     a.spin=Math.max(0,a.spin-speed*(.95+.55*drive)*(a.stats.damp?.54:1)*factor);
   }
   function loss(t){
