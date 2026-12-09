@@ -52,16 +52,22 @@
     const {faces,height}=mesh(build), ca=Math.cos(angle),sa=Math.sin(angle), cp=Math.cos(pitch),sp=Math.sin(pitch);
     const polys=[];
     for(const f of faces){
-      const [nx,ny,nz]=f.normal, rx=nx*ca-ny*sa, ry=nx*sa+ny*ca;
-      if(-ry*cp+nz*sp<-.025)continue;
-      const light=.65+.32*Math.max(0,-rx*.6-ry*.55+nz*.65)+.22*Math.max(0,rx*.75+ry*.4+nz*.5)**6;
+      const burst=Math.max(0,Math.min(1,options.explosion||0));
+      const tilt=burst*(f.slot%2?1:-1)*(.65+f.slot*.18);
+      const ct=Math.cos(tilt),st=Math.sin(tilt);
+      const [nx,ny,nz]=f.normal, ty=ny*ct-nz*st, tz=ny*st+nz*ct;
+      const rx=nx*ca-ty*sa, ry=nx*sa+ty*ca;
+      if(-ry*cp+tz*sp<-.025)continue;
+      const light=.65+.32*Math.max(0,-rx*.6-ry*.55+tz*.65)+.22*Math.max(0,rx*.75+ry*.4+tz*.5)**6;
       let depth=0;
       const points=f.vertices.map(([a,b,z])=>{
-        const burst=Math.max(0,Math.min(1,options.explosion||0));
         const direction=f.slot*2.399;
-        const px=a*ca-b*sa+Math.cos(direction)*burst*(.35+f.slot*.13);
-        const py=a*sa+b*ca+Math.sin(direction)*burst*(.35+f.slot*.13);
-        const zz=z-height*.52+(2.5-f.slot)*spread+burst*(3-f.slot)*.32;
+        const center=height*(5.5-f.slot)/6;
+        const tiltedY=b*ct-(z-center)*st;
+        const tiltedZ=b*st+(z-center)*ct+center;
+        const px=a*ca-tiltedY*sa+Math.cos(direction)*burst*(1.35+f.slot*.26);
+        const py=a*sa+tiltedY*ca+Math.sin(direction)*burst*(1.35+f.slot*.26);
+        const zz=tiltedZ-height*.52+(2.5-f.slot)*spread+burst*(1.8-f.slot*.28)-burst*burst*.65;
         depth+=-py*cp+zz*sp;
         return [x+px*scale,y+(-py*sp-zz*cp)*scale];
       });

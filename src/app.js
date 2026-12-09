@@ -138,7 +138,7 @@
         if(battle.result){
           total++;if(battle.result.winner==='player')wins++;persist();
           if(!reduced.matches && battle.history?.length>1){
-            battle.cinematic={elapsed:0,duration:3.6,result:battle.result};
+            battle.cinematic={elapsed:0,duration:5.2,result:battle.result};
           }
           arenaPage();
         }

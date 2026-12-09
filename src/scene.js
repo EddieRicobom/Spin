@@ -33,7 +33,8 @@
     const x=w/2,y=h*.50, rx=Math.min(w*.46,h*.60),ry=rx*.63;
     const cinematic=battle?.cinematic;
     const progress=cinematic?Math.min(1,cinematic.elapsed/cinematic.duration):0;
-    const zoom=cinematic?1+3.1*Math.min(1,progress*4):battle?1.18:1;
+    const burstProgress=cinematic?Math.max(0,Math.min(1,(cinematic.elapsed-2.35)/2.3)):0;
+    const zoom=cinematic?1+3.1*Math.min(1,progress*6)-1.25*burstProgress:battle?1.18:1;
     if(cinematic){
       const loser=cinematic.result.winner==='player'?battle.cpu:battle.player;
       const focusX=x+loser.x*rx;
@@ -94,7 +95,7 @@
       ellipse(c,sx,sy+sz*.18,sz*1.12,sz*.87,t===units[0]?'#c8f16d':'#ff896e',2);
       if(t.guard>0)ellipse(c,sx,sy,sz*1.42,sz*1.16,'#a9f4ff',3);
       const defeated=cinematic && (cinematic.result.winner==='draw'||(cinematic.result.winner==='player'&&t===battle.cpu)||(cinematic.result.winner==='cpu'&&t===battle.player));
-      const explosion=defeated && cinematic.result.reason==='Desmonte'?Math.max(0,(progress-.65)/.35):0;
+      const explosion=defeated && cinematic.result.reason==='Desmonte'?burstProgress:0;
       Spin.drawModel(c,t.build,sx,sy,sz,t.angle,1.00,0,{explosion});
     }
     if(battle?.flash>0 && battle.impact){
