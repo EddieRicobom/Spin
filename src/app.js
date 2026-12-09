@@ -122,7 +122,7 @@
   function hud(){
     if(page!=='arena')return;
     for(const [id,t] of [['pBar',battle?.player],['cBar',battle?.cpu]]){
-      $('#'+id).style.width=nr(t?.spin??100)+'%';
+      $('#'+id).style.width=(t?nr(100*t.spin/t.launchSpin):100)+'%';
       $('#'+id+'Text').textContent=t?Math.round(t.spin)+' giro · '+nr(t.lock)+' trava':'Pronto';
     }
     $('#roundInfo').textContent=battle?'Tempo '+battle.time.toFixed(1)+' s  /  Impactos '+battle.hits:'Seu pião tem o contorno verde.';

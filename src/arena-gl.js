@@ -341,7 +341,7 @@
       // Short rotating arcs reveal the direction and remaining energy of the spin.
       if(battle && t.spin>3 && !cinema){
         const radius=(t.radius||.10)*1.08, z=baseZ+.085;
-        const arcLength=.18+Math.min(1,t.spin/80)*.42;
+        const arcLength=.18+Math.min(1,t.spin/t.launchSpin)*.42;
         for(let arc=0;arc<3;arc++){
           const start=t.angle+arc*TAU/3;
           for(let j=0;j<4;j++){
