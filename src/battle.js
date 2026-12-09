@@ -5,7 +5,7 @@
   function top(build,x,vx,vy,charge) {
     const stats=Spin.stats(build);
     return {build,stats,x,y:0,vx,vy,spin:74+26*charge,lock:100,radius:.10*stats.radius,
-      angle:0,cooldown:0,guard:0,guardCooldown:0};
+      angle:0,cooldown:0,guard:0,guardCooldown:0,knockback:0,orbit:x<0?1:-1};
   }
   function snapshot(m) {
     const copy = t => ({x:t.x,y:t.y,vx:t.vx,vy:t.vy,spin:t.spin,lock:t.lock,angle:t.angle,guard:t.guard,radius:t.radius});
@@ -41,15 +41,24 @@
   };
   function move(a,b,arena,dt) {
     const dist=Math.hypot(a.x,a.y), grip=a.stats.grip;
-    const chase=.12+grip*.065, swirl=.06*grip;
-    const fx=(b.x-a.x)*chase-a.x*arena.slope-a.y*swirl;
-    const fy=(b.y-a.y)*chase-a.y*arena.slope+a.x*swirl;
-    const drag=Math.exp(-(.32+grip*.035)*dt);
+    const nx=dist>0.001?a.x/dist:0, ny=dist>0.001?a.y/dist:0;
+    const activity=Math.min(1,a.spin/35);
+    const orbitSpeed=(.22+grip*.11)*activity;
+    const tangent=a.vx*(-ny)+a.vy*nx;
+    const orbitForce=(orbitSpeed*a.orbit-tangent)*(.60+grip*.09)*activity;
+    const chase=.055+grip*.018;
+    const edge=Math.max(0,dist-.55);
+    const recovering=a.knockback>0?.25:1;
+    const inward=(arena.slope*dist+edge*2.7)*activity*recovering;
+    const fx=(b.x-a.x)*chase-nx*inward-ny*orbitForce;
+    const fy=(b.y-a.y)*chase-ny*inward+nx*orbitForce;
+    const drag=Math.exp(-(.25+grip*.022)*dt);
     a.vx=(a.vx+fx*dt)*drag;a.vy=(a.vy+fy*dt)*drag;
     a.x+=a.vx*dt;a.y+=a.vy*dt;
     a.spin=Math.max(0,a.spin-(3.6-a.stats.stamina*.024+Math.hypot(a.vx,a.vy)*.28)*dt);
     a.angle+=(4+a.spin*.18)*dt;
     a.cooldown=Math.max(0,a.cooldown-dt);a.guard=Math.max(0,a.guard-dt);a.guardCooldown=Math.max(0,a.guardCooldown-dt);
+    a.knockback=Math.max(0,a.knockback-dt);
     const r=Math.hypot(a.x,a.y);
     if(r>1-a.radius && !Spin.atGate(Math.atan2(a.y,a.x),arena)){
       const nx=a.x/r,ny=a.y/r, vn=a.vx*nx+a.vy*ny;
@@ -90,6 +99,7 @@
         const mb=b.stats.mass*(1+b.stats.defense/200)*(b.guard>0?1.7:1);
         const j=(1.58+.15*(a.stats.spring+b.stats.spring))*speed/(1/ma+1/mb);
         a.vx-=nx*j/ma;a.vy-=ny*j/ma;b.vx+=nx*j/mb;b.vy+=ny*j/mb;
+        if(speed>.35){a.knockback=.45;b.knockback=.45;}
         if(m.contact===0 && speed>.11){
           const guarded={player:a.guard>0,cpu:b.guard>0};
           const before={player:a.lock,cpu:b.lock};
