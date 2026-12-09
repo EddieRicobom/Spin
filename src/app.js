@@ -36,17 +36,17 @@
   }
   function rigCard(b){
     const {launcher,cord}=Spin.rig(b);
-    return '<div class="rig"><div>'+Spin.rigGraphic(b)+'</div><div><strong>'+launcher.name+' × '+cord.name+'</strong><small>Força máxima '+Math.round(100*launcher.power*cord.force)+'% · puxada '+cord.duration.toFixed(2).replace('.',',')+' s</small></div></div>';
+    return '<div class="rig"><div><strong>'+launcher.name+' × '+cord.name+'</strong><small>Força máxima '+Math.round(100*launcher.power*cord.force)+'% · puxada '+cord.duration.toFixed(2).replace('.',',')+' s</small></div></div>';
   }
   function gallery(){
     return '<div class="section-title"><h2>Minha garagem</h2><small>Escolha seu conjunto</small></div><div class="squad">'+builds.map((b,i)=>'<button class="preset" data-build="'+i+'" aria-pressed="'+(i===active)+'"><span class="gem" style="--c:'+b.color+'">'+['✦','⬢','✧'][i]+'</span><span>'+b.name+'<small>'+Spin.slots[1].options[b.parts[1]].name+' / '+Spin.slots[5].options[b.parts[5]].name+'</small></span></button>').join('')+'</div>';
   }
   function home(){
-    app.innerHTML='<section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu pião, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><canvas aria-label="Modelo do pião ativo"></canvas><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
+    app.innerHTML='<section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu pião, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
   }
   function workshop(){
     const b=build(), options=slots[slot].options, sel=slot<6?b.parts[slot]:slot===6?b.launcher:b.cord;
-    app.innerHTML='<div class="titlebar"><div><h1>Oficina</h1><p class="sub">Monte seu conjunto e ajuste o lançamento.</p></div><a class="btn primary" href="#arena">Testar ↗</a></div><div class="split"><section class="bench"><div class="stage inspect"><canvas aria-label="Modelo 3D do pião, arraste para girar"></canvas><span class="tag">Arraste para girar</span></div><div class="panel"><div class="pair"><h2>'+b.name+' <small class="readout">'+Spin.stats(b).mass+' g</small></h2>'+button('explode',exploded?'Juntar peças':'Separar peças')+'</div>'+stats(b)+rigCard(b)+'</div></section><section class="panel"><h2>Componentes</h2><div class="slots">'+slots.map((s,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'">'+s.name+'</button>').join('')+'</div><div class="choices">'+options.map((o,i)=>'<button class="choice" data-option="'+i+'" aria-pressed="'+(sel===i)+'">'+o.name+'<small>'+o.note+'</small></button>').join('')+'</div><div class="row separate"><strong>Cor da carenagem</strong><div class="colors">'+Spin.colors.map((c,i)=>'<button data-color="'+i+'" style="--c:'+c+'" aria-label="'+['Violeta','Coral','Ciano','Lima','Rosa'][i]+'" aria-pressed="'+(c===b.color)+'"></button>').join('')+'</div></div></section></div>'+gallery();
+    app.innerHTML='<div class="titlebar"><div><h1>Oficina</h1><p class="sub">Monte seu conjunto e ajuste o lançamento.</p></div><a class="btn primary" href="#arena">Testar ↗</a></div><div class="split"><section class="bench"><div class="stage inspect"><span class="tag">Arraste para girar</span></div><div class="panel"><div class="pair"><h2>'+b.name+' <small class="readout">'+Spin.stats(b).mass+' g</small></h2>'+button('explode',exploded?'Juntar peças':'Separar peças')+'</div>'+stats(b)+rigCard(b)+'</div></section><section class="panel"><h2>Componentes</h2><div class="slots">'+slots.map((s,i)=>'<button data-slot="'+i+'" aria-pressed="'+(i===slot)+'">'+s.name+'</button>').join('')+'</div><div class="choices">'+options.map((o,i)=>'<button class="choice" data-option="'+i+'" aria-pressed="'+(sel===i)+'">'+o.name+'<small>'+o.note+'</small></button>').join('')+'</div><div class="row separate"><strong>Cor da carenagem</strong><div class="colors">'+Spin.colors.map((c,i)=>'<button data-color="'+i+'" style="--c:'+c+'" aria-label="'+['Violeta','Coral','Ciano','Lima','Rosa'][i]+'" aria-pressed="'+(c===b.color)+'"></button>').join('')+'</div></div></section></div>'+gallery();
   }
   function selector(label,id,items,current){
     return '<label class="field">'+label+'<select id="'+id+'">'+items.map((o,i)=>'<option value="'+i+'" '+(i===current?'selected':'')+'>'+o.name+'</option>').join('')+'</select></label>';
@@ -60,7 +60,7 @@
     const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+'</div><p class="note info">As aberturas em coral permitem expulsar o rival.</p>';
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
-    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"><canvas aria-label="Arena de duelo"></canvas></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':setup)+'</section></div>';
+    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':setup)+'</section></div>';
     hud();
   }
   function hud(){
@@ -76,7 +76,7 @@
     }
   }
   function launch(){
-    if(page!=='arena'||battle||release)return;
+    if(page!=='arena'||battle||release||!arenaReady)return;
     Spin.audio.unlock();
     if(pullStart===null){Spin.audio.play('pull');pullStart=performance.now();arenaPage();return;}
     const p=Spin.pull(build(),(performance.now()-pullStart)/1000,aim);
@@ -132,17 +132,34 @@
     }else if(!battle&&e.code==='Space'&&!e.target.matches('button')){e.preventDefault();launch();}
   });
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const stadiumCanvas=document.createElement('canvas');
+  const previewCanvas=document.createElement('canvas');
+  previewCanvas.setAttribute('aria-label','Modelo 3D do pião equipado');
+  let arenaReady=false;
+  function mountCanvas(host,canvas){
+    if(canvas.parentNode!==host)host.prepend(canvas);
+  }
+  function graphicsStatus(host,ready){
+    let note=host.querySelector('.graphics-status');
+    if(ready){if(note)note.remove();return;}
+    if(!note){
+      note=document.createElement('p');note.className='graphics-status';note.setAttribute('role','status');
+      note.textContent='WebGL indisponível. Ative a aceleração gráfica do navegador e recarregue para ver o modelo 3D.';
+      host.append(note);
+    }
+  }
+  stadiumCanvas.setAttribute('aria-label','Arena de duelo em 3D');
   let hudAt=0;
   function frame(now){
     const dt=Math.min(.08,Math.max(0,(now-(last||now))/1000));last=now;
-    const canvas=app.querySelector('canvas');
+
     if(page==='arena'){
-      if(release && now-release.start>=release.duration){
+      if(arenaReady && release && now-release.start>=release.duration){
         const {power,angle}=release.pull;
         battle=Spin.newBattle(Spin.copy(build()),Spin.copy(rivals()),arena(),power,angle);
         release=null;acc=0;arenaPage();
       }
-      if(battle&&!battle.result){
+      if(arenaReady&&battle&&!battle.result){
         const previousHits=battle.hits;
         acc+=dt;
         while(acc>=1/120&&!battle.result){Spin.step(battle,1/120);acc-=1/120;}
@@ -162,7 +179,7 @@
       }
       if(pullStart!==null){const p=Spin.pull(build(),(now-pullStart)/1000,aim);$('#marker').style.left=(100*p.mark)+'%';}
       let view=battle;
-      if(battle?.cinematic){
+      if(arenaReady&&battle?.cinematic){
         const cinema=battle.cinematic;cinema.elapsed+=dt;
         if(cinema.elapsed>=cinema.duration){battle.cinematic=null;arenaPage();}
         else {
@@ -176,23 +193,28 @@
           const blend=Math.max(0,Math.min(1,(target-a.time)/(b.time-a.time||1)));
           const interpolate=name=>{
             const top={...battle[name]};
-            for(const key of ['x','y','vx','vy','spin','lock','angle','guard','radius'])
+            for(const key of ['x','y','vx','vy','spin','lock','angle','guard','radius','z','leanX','leanY'])
               top[key]=a[name][key]+(b[name][key]-a[name][key])*blend;
             return top;
           };
-          view={...battle,player:interpolate('player'),cpu:interpolate('cpu')};
+          view={...battle,viewTime:target+Math.max(0,cinema.elapsed-2.35)*.32,player:interpolate('player'),cpu:interpolate('cpu')};
         }
       }
-      const arenaCanvas=app.querySelector('canvas');
-      Spin.arenaView(arenaCanvas,view,arena(),build(),rivals(),pullStart!==null||!!release);
-      if(release){
-        Spin.drawLaunch(arenaCanvas,build(),release.pull.mark,(now-release.start)/release.duration,release.pull.angle);
-      }else if(pullStart!==null){
-        Spin.drawLaunch(arenaCanvas,build(),Spin.pull(build(),(now-pullStart)/1000,aim).mark,null,aim);
-      }
-    }else if(canvas){
+      const board=app.querySelector('.board');
+      mountCanvas(board,stadiumCanvas);
+      const launchPose=release
+        ? {mark:release.pull.mark,releaseProgress:Math.max(0,(now-release.start)/release.duration),angle:release.pull.angle}
+        : battle ? null : {mark:pullStart===null?0:Spin.pull(build(),(now-pullStart)/1000,aim).mark,releaseProgress:null,angle:aim};
+      arenaReady=Spin.drawArenaGL(stadiumCanvas,view,arena(),build(),rivals(),!!launchPose,launchPose);
+      graphicsStatus(board,arenaReady);
+      const pullButton=$('[data-do="pull"]');
+      if(pullButton)pullButton.disabled=!arenaReady;
+    }else{
+      const stage=app.querySelector('.stage');
+      mountCanvas(stage,previewCanvas);
       if(!drag&&!reduced.matches)rot+=dt*.43;
-      Spin.preview(canvas,build(),rot,page==='oficina'&&exploded?.23:0,page==='oficina'?pitch:.64);
+      const ready=Spin.previewGL(previewCanvas,build(),rot,page==='oficina'&&exploded?.23:0,page==='oficina'?pitch:.64);
+      graphicsStatus(stage,ready);
     }
     requestAnimationFrame(frame);
   }

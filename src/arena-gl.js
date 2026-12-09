@@ -1,0 +1,360 @@
+(() => {
+  const TAU = Math.PI * 2;
+  const instances = new WeakMap();
+  const colors = new Map();
+  const identity = [1,0,0, 0,1,0, 0,0,1];
+  const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
+  const mix = (a,b,t) => a+(b-a)*t;
+  const sub = (a,b) => a.map((n,i)=>n-b[i]);
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const unit = v => { const length=Math.hypot(...v)||1; return v.map(n=>n/length); };
+  function rgb(color) {
+    if(!colors.has(color)){
+      const value=parseInt(color.slice(1),16);
+      colors.set(color,[(value>>16)/255,((value>>8)&255)/255,(value&255)/255]);
+    }
+    return colors.get(color);
+  }
+
+  // Interleaved position, normal, albedo and emission. Most geometry is uploaded only once.
+  function face(out,points,color,glow=0,normal=null) {
+    const n=normal||unit(cross(sub(points[1],points[0]),sub(points[2],points[0])));
+    const col=rgb(color);
+    for(let j=1;j<points.length-1;j++){
+      for(const p of [points[0],points[j],points[j+1]])out.push(...p,...n,...col,glow);
+    }
+  }
+  function tube(out,a,b,radius,sides,color,glow=0) {
+    const axis=unit(sub(b,a));
+    const right=unit(cross(axis,Math.abs(axis[2])>.8?[1,0,0]:[0,0,1]));
+    const up=cross(axis,right);
+    const ring=(center,theta)=>center.map((v,i)=>v+radius*(right[i]*Math.cos(theta)+up[i]*Math.sin(theta)));
+    let prevA=ring(a,0),prevB=ring(b,0);
+    const cap=[];
+    for(let j=1;j<=sides;j++){
+      const theta=TAU*j/sides, nextA=ring(a,theta), nextB=ring(b,theta);
+      face(out,[prevA,nextA,nextB,prevB],color,glow);
+      cap.push(prevB);
+      prevA=nextA;prevB=nextB;
+    }
+    face(out,cap,color,glow,axis);
+    face(out,cap.map(p=>p.map((v,i)=>v-b[i]+a[i])).reverse(),color,glow,axis.map(v=>-v));
+  }
+  function box(out,center,dimensions,color,glow=0) {
+    const corners=[];
+    for(let i=0;i<8;i++)corners.push(center.map((v,k)=>v+dimensions[k]*((i>>k)&1? .5:-.5)));
+    for(const ids of [[4,5,7,6],[0,2,3,1],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]])
+      face(out,ids.map(i=>corners[i]),color,glow);
+  }
+
+  const vertexSource=`
+    attribute vec3 position, normal, color;
+    attribute float emission;
+    uniform mat3 basis;
+    uniform float scale;
+    uniform vec3 origin, eye, forward, right, up;
+    uniform vec2 lens;
+    varying vec3 vColor,vNormal,vEye,vWorld;
+    varying float vDepth,vEmission;
+    void main(){
+      vec3 world=origin+basis*position*scale;
+      vec3 delta=world-eye;
+      float depth=dot(delta,forward);
+      gl_Position=vec4(dot(delta,right)*lens.x,dot(delta,up)*lens.y,depth*1.004-0.04008,depth);
+      vWorld=world;vColor=color;vNormal=basis*normal;vEye=-delta;vDepth=depth;vEmission=emission;
+    }`;
+  const fragmentSource=`
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    uniform vec3 hitLight, hitColor, shadowA, shadowB;
+    uniform float hitPower;
+    varying vec3 vColor,vNormal,vEye,vWorld;
+    varying float vDepth,vEmission;
+    vec3 flood(vec3 source,vec3 aim,vec3 tint,vec3 n,vec3 view){
+      vec3 delta=source-vWorld;
+      vec3 L=normalize(delta);
+      float cone=smoothstep(.77,.97,dot(-L,normalize(aim-source)));
+      float diffuse=max(0.,dot(n,L));
+      float specular=pow(max(0.,dot(n,normalize(view+L))),38.);
+      return tint*cone*(vColor*diffuse*.61+specular*.65)/(1.+.48*dot(delta,delta));
+    }
+    void main(){
+      vec3 n=normalize(vNormal),v=normalize(vEye);
+      if(dot(n,v)<0.0)n=-n;
+      vec3 key=normalize(vec3(-0.4,0.45,0.82));
+      float sun=max(dot(n,key),0.0);
+      float gloss=pow(max(dot(n,normalize(key+v)),0.0),23.0);
+      float rim=pow(1.0-max(dot(n,v),0.0),3.0);
+      vec3 lit=vColor*(vec3(.25,.31,.42)+sun*.73)+vec3(.26,.26,.31)*gloss+rim*vec3(.08,.13,.18);
+      // Long stadium light banks form distinct highlights on beveled metal.
+      vec3 reflection=reflect(-v,n);
+      float bank=pow(max(0.,1.-abs(reflection.z-.57)),15.)*smoothstep(.12,.86,abs(reflection.x));
+      lit+=bank*vec3(.25,.35,.45)*smoothstep(.20,.74,max(vColor.g,vColor.b));
+
+      vec3 hit=hitLight-vWorld;
+      float hitDist=length(hit);
+      float lambert=max(dot(n,hit/max(hitDist,0.001)),0.0);
+      float side=max(dot(n,normalize(vec3(.85,-.33,.28))),0.0);
+      lit+=vColor*vec3(.11,.19,.28)*side;
+      lit+=flood(vec3(-1.17,-1.25,.91),vec3(-.4,0.,0.),vec3(.32,.72,1.),n,v);
+      lit+=flood(vec3(1.17,-1.25,.91),vec3(.4,0.,0.),vec3(.98,.58,.43),n,v);
+      lit=mix(lit,vColor*1.22,vEmission);
+      vec2 sha=vWorld.xy-shadowA.xy, shb=vWorld.xy-shadowB.xy;
+      float shade=max((1.-smoothstep(.012,.133,length(sha)))*step(vWorld.z,shadowA.z),
+                      (1.-smoothstep(.012,.133,length(shb)))*step(vWorld.z,shadowB.z));
+      lit*=1.-.46*shade;
+      float specHit=pow(max(0.,dot(n,normalize(v+hit/max(hitDist,.001)))),16.);
+      lit+=hitColor*hitPower*(vColor*(.28+lambert)+.28*lambert+.60*specHit)/(1.+34.*hitDist*hitDist);
+      gl_FragColor=vec4(mix(lit,vec3(.055,.069,.105),smoothstep(3.1,6.4,vDepth)*.82),1.0);
+    }`;
+  function shader(gl,type,source){
+    const result=gl.createShader(type);
+    gl.shaderSource(result,source);gl.compileShader(result);
+    if(!gl.getShaderParameter(result,gl.COMPILE_STATUS)){
+      const message=gl.getShaderInfoLog(result);gl.deleteShader(result);throw new Error(message);
+    }
+    return result;
+  }
+  function init(canvas) {
+    const gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});
+    if(!gl)return null;
+    const program=gl.createProgram();
+    const vert=shader(gl,gl.VERTEX_SHADER,vertexSource),frag=shader(gl,gl.FRAGMENT_SHADER,fragmentSource);
+    gl.attachShader(program,vert);gl.attachShader(program,frag);gl.linkProgram(program);
+    gl.deleteShader(vert);gl.deleteShader(frag);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+    const uniforms={}, attributes={};
+    for(const name of ['basis','scale','origin','eye','forward','right','up','lens','hitLight','hitPower','hitColor','shadowA','shadowB'])uniforms[name]=gl.getUniformLocation(program,name);
+    for(const name of ['position','normal','color','emission'])attributes[name]=gl.getAttribLocation(program,name);
+    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+    gl.clearColor(.035,.045,.072,1);
+    return {gl,program,uniforms,attributes,dynamic:gl.createBuffer(),meshes:new Map(),venue:null};
+  }
+  function upload(gl,data){
+    const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return buffer;
+  }
+  function bind(state,buffer) {
+    const {gl,attributes}=state;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    for(const [name,size,offset] of [['position',3,0],['normal',3,12],['color',3,24],['emission',1,36]]){
+      const loc=attributes[name];gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,40,offset);
+    }
+  }
+  function pose(state,origin,scale,basis=identity) {
+    const {gl,uniforms}=state;gl.uniform3fv(uniforms.origin,origin);gl.uniform1f(uniforms.scale,scale);gl.uniformMatrix3fv(uniforms.basis,false,basis);
+  }
+  const polar=(r,a,z)=>[r*Math.cos(a),r*Math.sin(a),z];
+  function band(out,r1,z1,r2,z2,color,glow=0,segments=96,start=0,end=TAU) {
+    for(let j=0;j<segments;j++){
+      const a=mix(start,end,j/segments),b=mix(start,end,(j+1)/segments);
+      face(out,[polar(r1,a,z1),polar(r2,a,z2),polar(r2,b,z2),polar(r1,b,z1)],color,glow);
+    }
+  }
+  function floorHeight(arena,x,y){return Spin.floorZ?Spin.floorZ(arena,x,y):.12*(x*x+y*y);}
+  function makeVenue(state,arena) {
+    const data=[], cool=arena.gates===3, accent=cool?'#6be7ef':'#bfa6ff';
+    const ground=r=>floorHeight(arena,r,0);
+    const trim=(r,w,color,emit=0)=>band(data,r,ground(r)+.0015,r+w,ground(r+w)+.0015,color,emit);
+    const radii=[.001,.20,.35,.55,.72,.81,.89,1,1.065];
+    for(let i=1;i<radii.length;i++){
+      const r=radii[i-1],s=radii[i];
+      for(let j=0;j<72;j++){
+        const a=TAU*j/72,b=TAU*(j+1)/72;
+        const panels=cool?['#516677','#475f70','#526d7d']:['#686a81','#5f637c','#707388'];
+        const color=i%3===0?'#535e72':panels[Math.floor(j/6)%3];
+        face(data,[polar(r,a,ground(r)),polar(s,a,ground(s)),polar(s,b,ground(s)),polar(r,b,ground(r))],color);
+      }
+    }
+    for(const r of [.21,.48,.78,.94])trim(r,.005,'#a8bbc9');
+    trim(.228,.015,cool?'#608796':'#827e99');
+    for(let j=0;j<72;j++){
+      const a=j*TAU/72,r=j%6?.905:.86;
+      face(data,[polar(r,a,ground(r)+.002),polar(.93,a,ground(.93)+.002),polar(.93,a+.009,ground(.93)+.002),polar(r,a+.005,ground(r)+.002)],'#c3d0d4');
+    }
+    const rim=ground(1);
+    // The gaps in the raised perimeter line up with the actual ring-out sectors.
+    for(let j=0;j<arena.gates;j++){
+      const a=arena.rotation+j*TAU/arena.gates,start=a+arena.opening,end=a+TAU/arena.gates-arena.opening;
+      const seg=Math.ceil((end-start)*18);
+      band(data,1,rim,1.07,rim+.10,'#26384b',0,seg,start,end);
+      band(data,1.07,rim+.10,1.15,rim+.10,'#acb5c5',0,seg,start,end);
+      band(data,1.015,rim+.02,1.028,rim+.04,accent,.8,seg,start,end);
+      band(data,1.15,rim+.10,1.17,-.12,'#30374d',0,seg,start,end);
+      for(const edge of [start,end])face(data,[polar(1,edge,rim),polar(1.07,edge,rim+.10),polar(1.15,edge,rim+.10),polar(1.17,edge,-.12)],'#596676');
+      for(let k=-2;k<=2;k++){
+        const g=a+k*arena.opening*.36;
+        face(data,[polar(.91,g-.037,ground(.91)+.004),polar(.91,g+.037,ground(.91)+.004),polar(.98,g,ground(.98)+.004)],'#ff926e',.65);
+      }
+    }
+    // The front apron sits below the playing surface. The rear grandstand frames the bowl.
+    band(data,1.06,-.12,1.29,-.15,'#394057');
+    band(data,1.29,-.15,1.29,-.28,'#192637');
+    band(data,1.29,-.22,1.295,-.205,accent,.85);
+    box(data,[0,0,-.33],[8,8,.08],'#131c2d');
+    for(let tier=0;tier<4;tier++){
+      const r=1.52+tier*.17,z=.03+tier*.105;
+      band(data,r,z-.13,r,z,'#243047',0,58,Math.PI-.17,TAU+.17);
+      band(data,r,z,r+.17,z,'#4a536b',0,58,Math.PI-.17,TAU+.17);
+      for(let i=0;i<70;i++){
+        const a=Math.PI+(i+.5)*Math.PI/70;
+        const p=polar(r+.065,a,z+.024);
+        box(data,p,[.046,.043,.041],(i*11+tier*3)%8<2?accent:'#667894',i%7===0?.6:0);
+      }
+    }
+    for(const side of [-1,1]){
+      const bx=side*1.17,by=-1.25;
+      tube(data,[bx,by,.18],[bx,by,.91],.023,5,'#71839b');
+      box(data,[bx,by,.91],[.52,.09,.13],'#313f56');
+      for(let i=0;i<7;i++)box(data,[bx+(i-3)*.068,by+.052,.91],[.053,.018,.081],side<0?'#8be5ff':'#ffba9d',1);
+    }
+    if(state.venue)state.gl.deleteBuffer(state.venue.buffer);
+    state.venue={arena,buffer:upload(state.gl,data),count:data.length/10};return state.venue;
+  }
+  function topMesh(state,build){
+    const key=build.parts.join(',')+build.color;
+    if(state.meshes.has(key))return state.meshes.get(key);
+    const {faces,height}=Spin.mesh(build),data=[],slots=[];
+    for(let slot=0;slot<6;slot++){
+      const start=data.length/10;
+      let bottom=Infinity,top=-Infinity;
+      for(const f of faces)if(f.slot===slot){
+        for(const p of f.vertices){bottom=Math.min(bottom,p[2]);top=Math.max(top,p[2]);}
+        face(data,f.vertices.map(p=>[p[0],p[1],p[2]-height*.5]),f.color,0,f.normal);
+      }
+      slots.push({start,count:data.length/10-start,pivot:(bottom+top-height)*.5,thickness:top-bottom});
+    }
+    if(state.meshes.size>=16){
+      const oldest=state.meshes.keys().next().value;
+      state.gl.deleteBuffer(state.meshes.get(oldest).buffer);state.meshes.delete(oldest);
+    }
+    const mesh={buffer:upload(state.gl,data),count:data.length/10,slots,height};
+    state.meshes.set(key,mesh);return mesh;
+  }
+  function rotation(yaw,leanX,leanY){
+    const c=Math.cos(yaw),s=Math.sin(yaw),cx=Math.cos(leanX),sx=Math.sin(leanX),cy=Math.cos(leanY),sy=Math.sin(leanY);
+    return [c*cy+s*sx*sy,s*cx,-c*sy+s*sx*cy,
+      -s*cy+c*sx*sy,c*cx,s*sy+c*sx*cy, cx*sy,-sx,cx*cy];
+  }
+  function drawTop(state,build,center,size,yaw,ax=0,ay=0,burst=0) {
+    const mesh=topMesh(state,build);bind(state,mesh.buffer);
+    if(!burst){
+      pose(state,center,size,rotation(yaw,ax,ay));state.gl.drawArrays(state.gl.TRIANGLES,0,mesh.count);return;
+    }
+    mesh.slots.forEach(({start,count,pivot,thickness},slot)=>{
+      // Rotate around the individual part. Its height settles onto the local bowl.
+      const t=clamp((burst-slot*.023)/(1-slot*.023),0,1);
+      const a=slot*2.399, reach=(1.55+slot*.34)*(1-(1-t)**2)*size;
+      const x=center[0]+Math.cos(a)*reach,y=center[1]+Math.sin(a)*reach;
+      const spin=rotation(yaw+t*(3+slot),ax*(1-t)+Math.sin(Math.PI*t)*(slot%2?2.1:-2.6),ay*(1-t));
+      const landing=floorHeight(state.venue.arena,x,y)+thickness*size*.5+.002;
+      const z=mix(center[2]+size*pivot,landing,t)+size*(3.1-slot*.22)*4*t*(1-t);
+      const pos=[x-spin[6]*size*pivot,y-spin[7]*size*pivot,z-spin[8]*size*pivot];
+      pose(state,pos,size,spin);
+      state.gl.drawArrays(state.gl.TRIANGLES,start,count);
+    });
+  }
+  function render(state,canvas,battle,arena,build,rival,hidePlayer,launch) {
+    const {gl,program,uniforms}=state;
+    const ratio=Math.min(devicePixelRatio||1,1.65);
+    const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);
+    if(!w||!h)return;
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    gl.viewport(0,0,w,h);gl.useProgram(program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const units=battle?[battle.player,battle.cpu]:[{x:-.53,y:0,build,angle:.6},{x:.53,y:0,build:rival,angle:1.3}];
+    const cinema=battle?.cinematic, defeated=cinema?.result.winner==='player'?1:0;
+    const burst=cinema?clamp((cinema.elapsed-2.35)/2.3,0,1):0;
+    const blend=cinema?clamp(cinema.elapsed*2.1,0,1):0;
+    const cut=blend*blend*(3-2*blend);
+    const target=units[defeated], burstHeight=target.lock<=0 ? .12*Math.sin(Math.PI*burst):0, mid=[(units[0].x+units[1].x)*.48,(units[0].y+units[1].y)*.48];
+    const focus=[mix(mid[0],target.x,cut),mix(mid[1],target.y,cut),mix(.09,(target.z||0)+.085+burstHeight,cut)];
+    const aspect=w/h, lens=1/Math.tan(Math.PI/7.8);
+    const separation=Math.hypot(units[0].x-units[1].x,units[0].y-units[1].y);
+    const baseDistance=battle?Math.max(1.55+.28*separation,(.57+1.34*separation)/aspect):Math.max(2.14,2.72/aspect);
+    const distance=mix(baseDistance,Math.max(.70,.90/aspect)+burst*.47,cut);
+    const elevation=mix(battle ? .64 : .68,.35+burst*.14,cut), azimuth=mix(.12,.36,cut);
+    const eye=[focus[0]+Math.sin(azimuth)*Math.cos(elevation)*distance,focus[1]+Math.cos(azimuth)*Math.cos(elevation)*distance,focus[2]+Math.sin(elevation)*distance];
+    const forward=unit(sub(focus,eye)),right=unit(cross([0,0,1],forward)),up=cross(forward,right);
+    gl.uniform3fv(uniforms.eye,eye);gl.uniform3fv(uniforms.forward,forward);gl.uniform3fv(uniforms.right,right);gl.uniform3fv(uniforms.up,up);
+    gl.uniform2f(uniforms.lens,lens/aspect,lens);
+    const clock=battle?.viewTime??((battle?.time??0)+(battle?.result&&!cinema?1:0));
+    const hit=battle?.events.findLast(e=>e.type==='impact'&&e.time<=clock+.00001);
+    const age=hit?Math.max(0,clock-hit.time):1;
+    const phase=clamp(age/.32,0,1);
+    const power=hit?(1-phase)**2*clamp(.65+hit.intensity,.72,2.35):0;
+    const guarded=hit&&(hit.guarded.player||hit.guarded.cpu);
+    gl.uniform3fv(uniforms.hitLight,hit?[hit.x,hit.y,hit.z]:[0,0,0]);
+    gl.uniform3fv(uniforms.hitColor,guarded?[.26,.88,1]:[1,.46,.12]);
+    gl.uniform1f(uniforms.hitPower,power);
+    units.forEach((t,i)=>gl.uniform3fv(i?uniforms.shadowB:uniforms.shadowA,[t.x,t.y,floorHeight(arena,t.x,t.y)+.005]));
+    const venue=state.venue?.arena===arena?state.venue:makeVenue(state,arena);
+    bind(state,venue.buffer);pose(state,[0,0,0],1);gl.drawArrays(gl.TRIANGLES,0,venue.count);
+    const graphics=[],topDraws=[];
+    const renderer={arena,
+      box:(center,dim,color)=>box(graphics,center,dim,color),
+      segment:(a,b,r,color)=>tube(graphics,a,b,r,8,color),
+      cylinder:(p,r,height,sides,color)=>tube(graphics,[p[0],p[1],p[2]-height/2],[p[0],p[1],p[2]+height/2],r,sides,color),
+      top:(...args)=>topDraws.push(args)
+    };
+    units.forEach((t,i)=>{
+      if(i===0&&(hidePlayer||launch))return;
+      const foot=floorHeight(arena,t.x,t.y), size=.10;
+      const baseZ=t.z??foot, center=[t.x,t.y,baseZ+topMesh(state,t.build).height*size*.5];
+      const col=i?'#ff846b':'#d0fc63';
+      for(let j=0;j<28;j++){
+        const a=TAU*j/28,b=TAU*(j+1)/28;
+        function shadowPoint(r,angle){
+          const x=t.x+r*Math.cos(angle),y=t.y+r*Math.sin(angle);
+          return [x,y,floorHeight(arena,x,y)+.003];
+        }
+        if(j%7!==0)face(graphics,[shadowPoint(.110,a),shadowPoint(.116,a),shadowPoint(.116,b),shadowPoint(.110,b)],t.guard>0?'#72f4ff':col,.8);
+      }
+      const speed=Math.hypot(t.vx||0,t.vy||0);
+      if(speed>.26 && !cinema){
+        const length=Math.min(.30,speed*.13),dx=t.vx/speed,dy=t.vy/speed;
+        for(let j=-1;j<=1;j++){
+          const px=t.x-dy*j*.032,py=t.y+dx*j*.032;
+          const a=[px+dy*.008,py-dx*.008,baseZ+.035],b=[px-dy*.008,py+dx*.008,baseZ+.035];
+          const tx=px-dx*length,ty=py-dy*length;
+          face(graphics,[a,b,[tx,ty,floorHeight(arena,tx,ty)+.012]],col,.6);
+        }
+      }
+      const eliminated=battle?.result && (battle.finalEvent.loser==='both'||battle.finalEvent.loser===(i?'cpu':'player'));
+      const broken=eliminated && t.lock<=0;
+      const settle=eliminated?(cinema?burst:1):0;
+      const tip=eliminated && !broken && t.spin<=0?settle*.98:0;
+      const turn=t.angle+(eliminated && !broken && cinema?settle*(2-settle)*.8:0);
+      topDraws.push([t.build,center,size,turn,(t.leanX||0)+tip,t.leanY||0,broken?settle:0]);
+    });
+    if(hit && phase<1){
+      const {x,y,z}=hit;
+      for(let j=0;j<13;j++){
+        const a=j*2.399,d=.035+phase*.18;
+        const sx=x+Math.cos(a)*d,sy=y+Math.sin(a)*d,sz=Math.max(floorHeight(arena,sx,sy)+.004,z+Math.abs(Math.sin(j*2.1))*d*.8-.07*phase*phase);
+        tube(graphics,[sx,sy,sz],[sx+Math.cos(a)*.042,sy+Math.sin(a)*.042,sz+.02],.0035*(1-phase)+.0015,4,j%2?(guarded?'#8ceeff':'#ffc45a'):'#ffffff',1);
+      }
+    }
+    if(launch&&Spin.launchGL)Spin.launchGL(renderer,build,launch.mark,launch.releaseProgress,launch.angle);
+    if(graphics.length){
+      bind(state,state.dynamic);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(graphics),gl.DYNAMIC_DRAW);
+      pose(state,[0,0,0],1);gl.drawArrays(gl.TRIANGLES,0,graphics.length/10);
+    }
+    for(const args of topDraws)drawTop(state,...args);
+  }
+  Spin.drawArenaGL=function(canvas,battle,arena,build,rival,hidePlayer=false,launch=null){
+    if(!instances.has(canvas)){
+      try{
+        const state=init(canvas);instances.set(canvas,state);
+        if(state){
+          canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();instances.set(canvas,null);});
+          canvas.addEventListener('webglcontextrestored',()=>instances.delete(canvas),{once:true});
+        }
+      }catch(error){console.warn('Arena WebGL:',error);instances.set(canvas,null);}
+    }
+    const state=instances.get(canvas);
+    if(!state)return false;
+    render(state,canvas,battle,arena,build,rival,hidePlayer,launch);return true;
+  };
+})();

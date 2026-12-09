@@ -11,11 +11,11 @@
 | Área | Comportamento confirmado no código-base | Limite que orienta o próximo trabalho |
 |---|---|---|
 | Acesso | Aplicação estática em PT-BR, rotas por hash e assets relativos à pasta do projeto. | Se o JavaScript falhar, o menu pode aparecer sem conteúdo em `#app`. O sucesso do deploy, sozinho, não exercita os botões. |
-| Oficina | Três montagens salvas, seis encaixes com três peças cada, cinco cores, rotação e vista explodida. | A comparação exige lembrar os atributos anteriores. As opções salvas usam índices numéricos. |
-| Lançamento | Três lançadores × três cordas, mira de −55° a +55°, marcador e janela de soltura. | O acessório aparece em uma ilustração estática. A puxada é operada em dois cliques. |
+| Oficina | Três montagens salvas, seis encaixes com cinco peças cada, cinco cores, rotação e vista explodida. | A comparação exige lembrar os atributos anteriores. As opções salvas usam índices numéricos. |
+| Lançamento | Quatro lançadores × quatro cordas, mira de −55° a +55°, marcador e janela de soltura. | A corda 3D acompanha o marcador até a soltura. A puxada é operada em dois cliques. |
 | Duelo | Passo fixo de 1/120 s, impulso, guarda, duas arenas, três montagens rivais, três causas de eliminação e empate simultâneo. | Todos os rivais compartilham a mesma decisão de IA. A CPU começa com velocidade e carga fixas. |
 | Resultado | Vencedor, motivo, tempo, número de impactos e revanche. | O placar salvo contém apenas vitórias e total. Derrotas e empates históricos estão agregados. |
-| Renderização | As peças têm vértices, faces e normais em 3D. A projeção e o desenho usam Canvas 2D, com a mesma malha na bancada e em combate. | A geometria fica em cache, mas a projeção, ordenação e pintura das faces acontecem a cada quadro. Medir antes de trocar o renderizador. |
+| Renderização | WebGL em perspectiva na garagem, oficina e arena. A luz de contato atinge a pista, os piões e as paredes. O replay usa as seis peças da montagem derrotada. | Medir tempo de quadro em um Android físico nos choques e no desmonte. Verificar reflexos e enquadramento nos dois estádios. |
 
 ## Ordem de entrega
 
@@ -41,7 +41,7 @@ B e C podem evoluir em entregas separadas. Balancear o circuito antes de estabil
 
 | ID | Mudança e entrada no código | Critério de aceite |
 |---|---|---|
-| B1 · Eventos de combate | Em `battle.js`, registrar passo, tipo, participantes e intensidade do impacto, guarda e eliminação. `scene.js` e o HUD consomem esses eventos para mostrar o que aconteceu. | A mesma colisão gera um único evento. Um golpe defendido e um desmonte são distinguíveis visualmente. Ativar ou reduzir os efeitos preserva a simulação. |
+| B1 · Eventos de combate | Em `battle.js`, registrar passo, tipo, participantes e intensidade do impacto, guarda e eliminação. `arena-gl.js` e o HUD consomem esses eventos para mostrar o que aconteceu. | A mesma colisão gera um único evento. Um golpe defendido e um desmonte são distinguíveis visualmente. Ativar ou reduzir os efeitos preserva a simulação. |
 | B2 · Ataque e resposta | Dar sinal visual antes da investida da CPU. Mostrar recarga e giro exigido para cada comando. Fonte única para custos, limites e duração usados pelo motor e pela interface. | Repetir a mesma investida com guarda no momento certo e com guarda tardia. A primeira reduz a perda de trava. O intervalo entre comando e impacto fica visível no teste. |
 | B3 · Resultado útil | Exibir uma jogada decisiva com base nos eventos e permitir revanche com a mesma configuração de lançamento. | Um resultado explica, por exemplo, que o último impulso empurrou o rival pela abertura. A revanche mantém arena, rival e montagem e zera giro, trava e recargas. |
 | B4 · Balanceamento inicial | Rodar montagens agressiva, defensiva e de resistência contra os três presets nos dois estádios, variando ângulo e timing. Guardar a matriz de entrada e comparar com a versão anterior. | Registrar duração mediana, causas de vitória e empates por confronto. Se uma montagem vencer todas as variações, identificar o mecanismo responsável antes de ajustar. Separar o efeito da CPU fixa do efeito das peças. |
@@ -101,3 +101,7 @@ Na entrega, marque o ID neste arquivo com o commit e a evidência do aceite. Se 
 > Trabalhe no repositório EddieRicobom/Spin. Leia AGENTS.md e ROADMAP.md, confira o HEAD e escolha a primeira tarefa pendente cujas dependências estejam prontas. Comece por A1 se ela ainda estiver aberta. Reproduza o comportamento atual, implemente o menor incremento jogável descrito no item e valide seus critérios de aceite. Preserve as montagens antigas, os seis encaixes, lançador e corda independentes, os modelos procedurais e o acesso pelo GitHub Pages em /Spin/. Entregue o ID, o commit, os testes realmente executados, qualquer limitação encontrada e o próximo item disponível.
 
 **Progresso em C2 e D3.** A puxada em dois cliques agora anima a corda e a soltura do pião. Os sons sintetizados acompanham ações, impactos e eliminações, com preferência de som salva. O fluxo até a revanche passou no Chromium em 390 × 844 e 1440 × 900. O gesto contínuo de segurar e soltar permanece pendente em C2.
+
+## Validação da arena WebGL
+
+Na oficina, altere um anel e separe as seis peças. Na arena, prepare a puxada e observe a corda recolher. Durante o duelo, use a guarda antes de um choque e compare a iluminação ciano da defesa com a luz quente de um impacto aberto. Confira a transição para câmera lenta, o pouso das peças no desmonte e a revanche. Refaça em viewport estreita e com movimento reduzido.

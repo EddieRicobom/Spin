@@ -1,11 +1,6 @@
 // Lathed and fluted polygon profiles. Geometry is cached in object space.
 (() => {
   const tau = Math.PI*2, cache = new Map();
-  function tint(hex, light) {
-    const n=parseInt(hex.slice(1),16);
-    const channel = shift => Math.max(0,Math.min(255,Math.round(((n>>shift)&255)*light)));
-    return 'rgb('+channel(16)+','+channel(8)+','+channel(0)+')';
-  }
   function mesh(build) {
     const key = build.parts.join(',')+build.color;
     if(cache.has(key)) return cache.get(key);
@@ -48,35 +43,5 @@
     if(cache.size>32)cache.clear();
     cache.set(key,result);return result;
   }
-  Spin.drawModel=function(ctx,build,x,y,scale,angle,pitch=.66,spread=0,options={}){
-    const {faces,height}=mesh(build), ca=Math.cos(angle),sa=Math.sin(angle), cp=Math.cos(pitch),sp=Math.sin(pitch);
-    const polys=[];
-    for(const f of faces){
-      const burst=Math.max(0,Math.min(1,options.explosion||0));
-      const tilt=burst*(f.slot%2?1:-1)*(.65+f.slot*.18);
-      const ct=Math.cos(tilt),st=Math.sin(tilt);
-      const [nx,ny,nz]=f.normal, ty=ny*ct-nz*st, tz=ny*st+nz*ct;
-      const rx=nx*ca-ty*sa, ry=nx*sa+ty*ca;
-      if(-ry*cp+tz*sp<-.025)continue;
-      const light=.65+.32*Math.max(0,-rx*.6-ry*.55+tz*.65)+.22*Math.max(0,rx*.75+ry*.4+tz*.5)**6;
-      let depth=0;
-      const points=f.vertices.map(([a,b,z])=>{
-        const direction=f.slot*2.399;
-        const center=height*(5.5-f.slot)/6;
-        const tiltedY=b*ct-(z-center)*st;
-        const tiltedZ=b*st+(z-center)*ct+center;
-        const px=a*ca-tiltedY*sa+Math.cos(direction)*burst*(1.35+f.slot*.26);
-        const py=a*sa+tiltedY*ca+Math.sin(direction)*burst*(1.35+f.slot*.26);
-        const zz=tiltedZ-height*.52+(2.5-f.slot)*spread+burst*(1.8-f.slot*.28)-burst*burst*.65;
-        depth+=-py*cp+zz*sp;
-        return [x+px*scale,y+(-py*sp-zz*cp)*scale];
-      });
-      polys.push({points,depth,fill:tint(f.color,light)});
-    }
-    polys.sort((a,b)=>a.depth-b.depth);
-    for(const p of polys){
-      ctx.beginPath();p.points.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();
-      ctx.fillStyle=ctx.strokeStyle=p.fill;ctx.lineWidth=.65;ctx.fill();ctx.stroke();
-    }
-  };
+  Spin.mesh=mesh;
 })();
