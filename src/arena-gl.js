@@ -232,7 +232,7 @@
     state.venue={arena,buffer:upload(state.gl,data),count:data.length/10};return state.venue;
   }
   function topMesh(state,build){
-    const key=build.parts.join(',')+build.color+':'+Spin.beastOf(build).id;
+    const key=build.parts.join(',')+build.color+':'+Spin.beastOf(build).key;
     if(state.meshes.has(key))return state.meshes.get(key);
     const {faces,height}=Spin.mesh(build),data=[],slots=[];
     for(let slot=0;slot<6;slot++){
@@ -392,6 +392,16 @@
           const a=TAU*k/6+(calm?0:clock*.6),r=.125;
           const shield=(angle,z)=>[t.x+r*Math.cos(angle),t.y+r*Math.sin(angle),baseZ+z];
           face(graphics,[shield(a-.21,.065),shield(a,.042),shield(a+.21,.065),shield(a,.105)],'#4395a9',.48);
+        }
+      }
+      // A warm pulsing ring warns that the CPU is winding up a boost.
+      if(t.windup>0 && !cinema){
+        const radius=(t.radius||.10)*1.45,height=baseZ+.095;
+        const pulse=.45+.55*Math.max(0,Math.sin(clock*20));
+        for(let k=0;k<12;k++){
+          const a=TAU*k/12+(calm?0:clock*1.4),b=a+.16;
+          tube(graphics,[t.x+radius*Math.cos(a),t.y+radius*Math.sin(a),height],
+            [t.x+radius*Math.cos(b),t.y+radius*Math.sin(b),height],.0025,4,'#ffb36b',pulse);
         }
       }
       const eliminated=battle?.result && (battle.finalEvent.loser==='both'||battle.finalEvent.loser===(i?'cpu':'player'));

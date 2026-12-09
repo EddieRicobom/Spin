@@ -11,6 +11,8 @@ Spin.cords=[
   {name:'Longa', duration:2.20, window:.18, force:.96, color:'#75d7df', note:'Percurso longo dá mais tempo para acertar a soltura.'},
   {name:'Serrilha', duration:1.75, window:.10, force:1.08, color:'#ebacf5', note:'Puxada cadenciada com janela estreita e força acima da média.'}
 ];
+Spin.launchers.forEach(item=>{item.id='launcher-'+Spin.slug(item.name);});
+Spin.cords.forEach(item=>{item.id='cord-'+Spin.slug(item.name);});
 Spin.rig = (build)=>({launcher:Spin.launchers[build.launcher],cord:Spin.cords[build.cord]});
 Spin.pull = function(build,elapsed,angle){
   const {launcher,cord}=Spin.rig(build);
@@ -21,5 +23,45 @@ Spin.pull = function(build,elapsed,angle){
   return {mark,perfect:miss===0, power:(.32+.68*accuracy)*launcher.power*cord.force,
     angle:angle+Math.sign(delta)*launcher.spread*(1-accuracy)};
 };
-Spin.presets.forEach((b,i)=>{b.beast=[2,4,5][i];b.launcher=i;b.cord=i;});
-Spin.copy = b => ({name:b.name,parts:[...b.parts],beast:Spin.beastOf(b).id,color:b.color,launcher:b.launcher,cord:b.cord});
+Spin.presets.forEach((b,i)=>{b.launcher=i;b.cord=i;});
+Spin.copy = b => ({name:b.name,profile:b.profile,parts:[...b.parts],beast:Spin.beastOf(b).key,color:b.color,launcher:b.launcher,cord:b.cord});
+Spin.exportBuild = b => ({
+  name:String(b?.name||'Spin'),
+  parts:Spin.slots.map((slot,i)=>slot.options[b?.parts?.[i]]?.id||slot.options[0].id),
+  launcher:Spin.launchers[b?.launcher]?.id||Spin.launchers[0].id,
+  cord:Spin.cords[b?.cord]?.id||Spin.cords[0].id,
+  beast:Spin.beastOf(b).key,
+  color:Spin.colors.includes(b?.color)?b.color:Spin.colors[0]
+});
+Spin.importBuild = data => {
+  if(!data||!Array.isArray(data.parts)||data.parts.length!==Spin.slots.length)return null;
+  const parts=[];
+  for(let i=0;i<Spin.slots.length;i++){
+    const index=Spin.indexOfId(Spin.slots[i].options,data.parts[i]);
+    if(index<0)return null;
+    parts.push(index);
+  }
+  const launcher=Spin.indexOfId(Spin.launchers,data.launcher),cord=Spin.indexOfId(Spin.cords,data.cord);
+  const beast=Spin.beastByKey(data.beast);
+  if(launcher<0||cord<0||!beast||!Spin.colors.includes(data.color))return null;
+  return {name:String(data.name||'Spin').slice(0,24),parts,beast:beast.key,color:data.color,launcher,cord};
+};
+Spin.buildFromLegacy = (data,fallback) => {
+  const out=Spin.copy(fallback);
+  if(!data)return out;
+  if(Array.isArray(data.parts))data.parts.forEach((value,i)=>{
+    const slot=Spin.slots[i];if(!slot)return;
+    const index=typeof value==='string'?Spin.indexOfId(slot.options,value):value;
+    if(Number.isInteger(index)&&index>=0&&index<slot.options.length)out.parts[i]=index;
+  });
+  if(typeof data.beast==='string'){
+    const beast=Spin.beastByKey(data.beast);if(beast)out.beast=beast.key;
+  }else if(Number.isInteger(data.beast)&&Spin.beasts[data.beast])out.beast=Spin.beasts[data.beast].key;
+  if(Spin.colors.includes(data.color))out.color=data.color;
+  const launcher=typeof data.launcher==='string'?Spin.indexOfId(Spin.launchers,data.launcher):data.launcher;
+  const cord=typeof data.cord==='string'?Spin.indexOfId(Spin.cords,data.cord):data.cord;
+  if(Number.isInteger(launcher)&&launcher>=0&&launcher<Spin.launchers.length)out.launcher=launcher;
+  if(Number.isInteger(cord)&&cord>=0&&cord<Spin.cords.length)out.cord=cord;
+  if(typeof data.name==='string'&&data.name.trim())out.name=data.name.trim().slice(0,24);
+  return out;
+};

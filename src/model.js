@@ -2,8 +2,12 @@
 (() => {
   const tau = Math.PI*2, cache = new Map();
   function mesh(build) {
-    const key = build.parts.join(',')+build.color+':'+Spin.beastOf(build).id;
-    if(cache.has(key)) return cache.get(key);
+    const key = build.parts.join(',')+build.color+':'+Spin.beastOf(build).key;
+    if(cache.has(key)){
+      const cached=cache.get(key);
+      cache.delete(key);cache.set(key,cached);
+      return cached;
+    }
     const faces=[], rims=[], parts=Spin.slots.map((s,i)=>s.options[build.parts[i]]);
     let floor=0;
     for(let slot=5;slot>=0;slot--) {
@@ -54,7 +58,7 @@
       floor+=h;
     }
     const result={faces,rims,height:floor};
-    if(cache.size>32)cache.clear();
+    if(cache.size>=48)cache.delete(cache.keys().next().value);
     cache.set(key,result);return result;
   }
   function rotation(yaw,leanX,leanY){

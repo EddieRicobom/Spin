@@ -126,4 +126,9 @@
     gl.drawArrays(gl.TRIANGLES,0,state.count);
     return true;
   };
+  Spin.releasePreview=canvas=>{
+    const state=galleries.get(canvas);
+    if(state)state.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    galleries.delete(canvas);
+  };
 })();

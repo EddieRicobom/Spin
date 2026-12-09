@@ -1,16 +1,53 @@
 (() => {
-  const $=s=>document.querySelector(s), app=$('#app'), key='spin.garage.v1';
+  const $=s=>document.querySelector(s), app=$('#app'), key='spin.garage.v2', legacyKey='spin.garage.v1';
   const validIndex=(n,list)=>Number.isInteger(n)&&n>=0&&n<list.length;
-  let save;
-  try{save=JSON.parse(localStorage.getItem(key))||{};}catch{save={};}
+  const readJSON=k=>{try{const raw=localStorage.getItem(k);return raw?JSON.parse(raw):null;}catch{return null;}};
+  const slotIndex=id=>Spin.slots.findIndex(slot=>slot.id===id);
+  function normalizeBuilds(value){
+    if(!Array.isArray(value))return null;
+    return Spin.presets.map((preset,i)=>Spin.exportBuild(Spin.buildFromLegacy(value[i],preset)));
+  }
+  function normalizeUnlocked(value,legacy){
+    if(!value)return null;
+    const result={};
+    Spin.slots.forEach((slot,i)=>{
+      const list=Array.isArray(value)?value[i]:value[slot.id];
+      if(!Array.isArray(list))return;
+      const ids=legacy?list.map(index=>validIndex(index,slot.options)?slot.options[index].id:null):list;
+      result[slot.id]=[...new Set(ids.filter(id=>Spin.indexOfId(slot.options,id)>=0))];
+    });
+    return Object.keys(result).length?result:null;
+  }
+  function normalizePrizes(value,legacy){
+    if(!Array.isArray(value))return null;
+    return value.map(prize=>{
+      if(!prize)return null;
+      if(legacy){
+        if(!validIndex(prize.slot,Spin.slots)||!validIndex(prize.index,Spin.slots[prize.slot].options))return null;
+        return {slot:Spin.slots[prize.slot].id,id:Spin.slots[prize.slot].options[prize.index].id};
+      }
+      return typeof prize.slot==='string'&&typeof prize.id==='string'?{slot:prize.slot,id:prize.id}:null;
+    }).filter(Boolean);
+  }
+  function loadSave(){
+    const stored=readJSON(key);
+    if(stored&&stored.version===Spin.saveVersion){
+      return {version:Spin.saveVersion,active:stored.active,wins:stored.wins,total:stored.total,muted:stored.muted,
+        builds:normalizeBuilds(stored.builds),unlocked:normalizeUnlocked(stored.unlocked,false),
+        prizes:normalizePrizes(stored.prizes,false)};
+    }
+    const legacy=readJSON(legacyKey);
+    if(legacy){
+      return {version:Spin.saveVersion,active:legacy.active,wins:legacy.wins,total:legacy.total,muted:legacy.muted,
+        builds:normalizeBuilds(legacy.builds),unlocked:normalizeUnlocked(legacy.unlocked,true),
+        prizes:normalizePrizes(legacy.prizes,true)};
+    }
+    return {};
+  }
+  const save=loadSave();
   const builds=Spin.presets.map((p,i)=>{
-    const b=save.builds?.[i]||{}, out=Spin.copy(p);
-    Spin.slots.forEach((s,j)=>{if(validIndex(b.parts?.[j],s.options))out.parts[j]=b.parts[j];});
-    if(validIndex(b.beast,Spin.beasts))out.beast=b.beast;
-    if(Spin.colors.includes(b.color))out.color=b.color;
-    if(validIndex(b.launcher,Spin.launchers))out.launcher=b.launcher;
-    if(validIndex(b.cord,Spin.cords))out.cord=b.cord;
-    return out;
+    const stored=Array.isArray(save.builds)?save.builds[i]:null;
+    return (stored&&Spin.importBuild(stored))||Spin.copy(p);
   });
   const shuffled=items=>{
     const result=[...items];
@@ -18,9 +55,9 @@
     return result;
   };
   const unlocked=Spin.slots.map((entry,i)=>{
-    const saved=save.unlocked?.[i];
+    const saved=save.unlocked?.[entry.id];
     if(Array.isArray(saved)){
-      const values=[...new Set(saved.filter(value=>validIndex(value,entry.options)))];
+      const values=[...new Set(saved.map(id=>Spin.indexOfId(entry.options,id)).filter(index=>index>=0))];
       for(const build of builds)if(!values.includes(build.parts[i]))values.push(build.parts[i]);
       return values;
     }
@@ -31,8 +68,15 @@
     if(!save.builds)for(const build of builds)build.parts[i]=initial[Math.floor(Math.random()*initial.length)];
     return initial;
   });
+  const toPrize=prize=>{
+    if(!prize||typeof prize.slot!=='string'||typeof prize.id!=='string')return null;
+    const category=slotIndex(prize.slot);
+    if(category<0)return null;
+    const index=Spin.indexOfId(Spin.slots[category].options,prize.id);
+    return index<0?null:{slot:category,index};
+  };
   const validPrize=p=>p&&validIndex(p.slot,Spin.slots)&&validIndex(p.index,Spin.slots[p.slot].options)&&!unlocked[p.slot].includes(p.index);
-  let prizes=Array.isArray(save.prizes)?save.prizes.filter(validPrize).slice(0,3):[];
+  let prizes=Array.isArray(save.prizes)?save.prizes.map(toPrize).filter(validPrize).slice(0,3):[];
   function makePrizes(){
     const remaining=Spin.slots.flatMap((slot,category)=>slot.options.map((_,index)=>({slot:category,index})).filter(p=>!unlocked[category].includes(p.index)));
     prizes=shuffled(remaining).slice(0,3);
@@ -51,11 +95,25 @@
   let muted=save.muted===true, release=null;
   Spin.audio.setMuted(muted);
   function persist(){
-    try{localStorage.setItem(key,JSON.stringify({builds,active,wins,total,muted,unlocked,prizes}));}catch{}
-    $('#record').textContent=wins+' V / '+(total-wins)+' D/E';
-    $('#record').title=wins+' vitórias em '+total+' duelos';
+    try{
+      localStorage.setItem(key,JSON.stringify({
+        version:Spin.saveVersion,
+        builds:builds.map(Spin.exportBuild),
+        active,wins,total,muted,
+        unlocked:Object.fromEntries(Spin.slots.map((slot,i)=>[slot.id,unlocked[i].map(index=>slot.options[index]?.id).filter(Boolean)])),
+        prizes:prizes.map(p=>{
+          const part=Spin.slots[p.slot]?.options[p.index];
+          return part?{slot:Spin.slots[p.slot].id,id:part.id}:null;
+        }).filter(Boolean)
+      }));
+    }catch{}
+    const record=$('#record');
+    if(record){
+      record.textContent=wins+' V / '+(total-wins)+' D/E';
+      record.title=wins+' vitórias em '+total+' duelos';
+    }
   }
-  let page='',slot=1,exploded=false,rot=.8,pitch=.65,drag=null,previewOption=null;
+  let page='',slot=1,exploded=false,rot=.8,pitch=.65,drag=null,previewOption=null,cueOn=false;
   let arenaId=0,rivalId=1,aim=8,battle=null,pullStart=null,launchText='',last=0,acc=0,settingsOpen=false,lobbyOpen=false;
   function rollRival(){
     const rival=Spin.copy(Spin.presets[rivalId]);
@@ -69,13 +127,14 @@
     if(online)online.close();
     online=null;localReady=null;remoteReady=null;onlineStatus='';
   }
-  function validRemoteBuild(b){
-    return b&&Array.isArray(b.parts)&&b.parts.length===6&&b.parts.every((v,i)=>validIndex(v,Spin.slots[i].options))&&
-      validIndex(b.launcher,Spin.launchers)&&validIndex(b.cord,Spin.cords)&&validIndex(b.beast,Spin.beasts)&&Spin.colors.includes(b.color);
+  function onlineBuild(data){
+    const build=Spin.importBuild(data);
+    return build?{...build,name:'Adversário'}:null;
   }
+  const flipSide=side=>side==='player'?'cpu':side==='cpu'?'player':side;
   function snapshotOnline(m){
     const clean=t=>Object.fromEntries(['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown'].map(k=>[k,t[k]]));
-    return {time:m.time,player:clean(m.player),cpu:clean(m.cpu),hits:m.hits,events:m.events.slice(-16),result:m.result,finalEvent:m.finalEvent,beastUsed:m.beastUsed,cpuBeastUsed:m.cpuBeastUsed};
+    return {time:m.time,player:clean(m.player),cpu:clean(m.cpu),hits:m.hits,events:m.events.slice(-16),result:m.result,finalEvent:m.finalEvent,summary:m.summary,moves:m.moves,beastUsed:m.beastUsed,cpuBeastUsed:m.cpuBeastUsed};
   }
   function startOnline(){
     if(!online?.host||!localReady||!remoteReady||battle)return;
@@ -84,20 +143,27 @@
     m.cpu.vx=-v*Math.cos(rad);m.cpu.vy=-v*Math.sin(rad);
     m.cpu.spin=2.4*(74+26*remoteReady.power);m.cpu.launchSpin=m.cpu.spin;m.online=true;
     battle=m;acc=0;last=performance.now();
-    online.send({type:'start',host:localReady,guest:remoteReady,arena:arenaId});
+    online.send({type:'start',version:Spin.protocol,host:Spin.exportBuild(localReady.build),guest:Spin.exportBuild(remoteReady.build),arena:arenaId});
     arenaPage();
   }
   function onlineMessage(msg){
     if(!online||!msg||typeof msg.type!=='string')return;
     if(msg.type==='disconnected'){battle=null;localReady=null;remoteReady=null;arenaPage();return;}
     if(msg.type==='connected'){onlineStatus='Conectado! Sala '+online.code+'. Prepare sua puxada.';arenaPage();return;}
-    if(msg.type==='ready'&&validRemoteBuild(msg.build)&&Number.isFinite(msg.power)&&msg.power>=0&&msg.power<=2&&Number.isFinite(msg.angle)&&Math.abs(msg.angle)<=90){
-      remoteReady={build:{...msg.build,name:'Adversário'},power:msg.power,angle:msg.angle};cpuBuild=Spin.copy(remoteReady.build);
+    if(msg.type==='ready'){
+      const build=onlineBuild(msg.build);
+      if(msg.version!==Spin.protocol||!build||!Number.isFinite(msg.power)||msg.power<0||msg.power>2||!Number.isFinite(msg.angle)||Math.abs(msg.angle)>90){
+        onlineStatus='Versão ou montagem incompatível. Atualizem a página.';arenaPage();return;
+      }
+      remoteReady={build,power:msg.power,angle:msg.angle};cpuBuild=Spin.copy(build);
       onlineStatus='Adversário pronto. '+(localReady?'Iniciando duelo.':'Prepare sua puxada.');
       if(online.host)startOnline();if(!battle)arenaPage();
-    }else if(msg.type==='start'&&!online.host&&localReady&&validRemoteBuild(msg.host?.build)&&validIndex(msg.arena,Spin.arenas)){
-      arenaId=msg.arena;cpuBuild=Spin.copy({...msg.host.build,name:'Adversário'});
-      battle=Spin.newBattle(localReady.build,cpuBuild,arena(),localReady.power,localReady.angle);battle.online=true;acc=0;arenaPage();
+    }else if(msg.type==='start'&&!online.host&&localReady){
+      const host=msg.version===Spin.protocol?onlineBuild(msg.host?.build):null;
+      if(host&&validIndex(msg.arena,Spin.arenas)){
+        arenaId=msg.arena;cpuBuild=host;
+        battle=Spin.newBattle(localReady.build,cpuBuild,arena(),localReady.power,localReady.angle);battle.online=true;acc=0;arenaPage();
+      }else{onlineStatus='Versão ou montagem incompatível. Atualizem a página.';arenaPage();}
     }else if(msg.type==='action'&&online.host&&battle&&!battle.result&&['boost','guard','dodge','beast'].includes(msg.action)){
       Spin.action(battle,msg.action,'cpu');
     }else if(msg.type==='state'&&!online.host&&battle&&msg.state){
@@ -106,12 +172,19 @@
       const copy=(to,from)=>{for(const k of ['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown'])if(Number.isFinite(from[k]))to[k]=from[k];};
       copy(battle.player,state.cpu);copy(battle.cpu,state.player);
       battle.time=state.time;battle.hits=state.hits;battle.beastUsed=state.cpuBeastUsed;battle.cpuBeastUsed=state.beastUsed;
-      battle.events=Array.isArray(state.events)?state.events.map(e=>({...e,actor:e.actor==='player'?'cpu':e.actor==='cpu'?'player':e.actor})):[];
+      battle.moves=state.moves?{player:{...state.moves.cpu},cpu:{...state.moves.player}}:battle.moves;
+      battle.events=Array.isArray(state.events)?state.events.map(e=>({...e,actor:flipSide(e.actor)})):[];
       if(state.result&&!battle.result){
-        battle.result={...state.result,winner:state.result.winner==='player'?'cpu':state.result.winner==='cpu'?'player':'draw'};
-        const loser=state.finalEvent?.loser;
-        battle.finalEvent={...state.finalEvent,loser:loser==='player'?'cpu':loser==='cpu'?'player':loser};
-        if(battle.result.winner==='player'&&!prizes.length){makePrizes();persist();}
+        battle.result={...state.result,winner:flipSide(state.result.winner)};
+        const impact=state.finalEvent?.impact;
+        battle.finalEvent={...state.finalEvent,loser:flipSide(state.finalEvent?.loser),
+          impact:impact?{...impact,playerSlot:impact.cpuSlot,cpuSlot:impact.playerSlot,
+            damage:{player:impact.damage?.cpu||0,cpu:impact.damage?.player||0},
+            guarded:{player:Boolean(impact.guarded?.cpu),cpu:Boolean(impact.guarded?.player)}}:null};
+        battle.summary=state.summary?{...state.summary,winner:flipSide(state.summary.winner),loser:flipSide(state.summary.loser),
+          moves:{player:{...state.summary.moves.cpu},cpu:{...state.summary.moves.player}}}:null;
+        total++;if(battle.result.winner==='player'){wins++;if(!prizes.length)makePrizes();}persist();
+        Spin.audio.play('finish',battle.result.reason);
         arenaPage();
       }
     }
@@ -128,11 +201,29 @@
     if(online&&!online.host){online.send({type:'action',action});return true;}
     return Spin.action(battle,action);
   }
+  function summonBeast(){
+    if(!battle||battle.beastUsed||battle.time<Spin.rules.beast.ready)return false;
+    if(!battleAction('beast'))return false;
+    if(online&&!online.host)battle.beastUsed=true;
+    const f=Spin.beastOf(build()),fx=document.createElement('div');
+    fx.className='summoning';fx.style.setProperty('--aura',f.color);
+    fx.innerHTML='<div class="spirit">'+Spin.sigil(f)+'</div><strong>'+f.skill+'</strong>';
+    fx.dataset.element=f.element;
+    for(let i=0;i<24;i++){
+      const shard=document.createElement('i');
+      shard.style.setProperty('--angle',(i*15)+'deg');
+      shard.style.setProperty('--reach',(80+(i%5)*15)+'px');
+      fx.append(shard);
+    }
+    $('.board').append(fx);Spin.audio.play('boost');hud();
+    setTimeout(()=>fx.remove(),3200);
+    return true;
+  }
   const nr=(v)=>Math.round(Math.max(0,Math.min(100,v)));
   const labels=[['attack','Ataque'],['defense','Defesa'],['speed','Mobilidade'],['stamina','Fôlego'],['stability','Trava']];
   const rigSlots=[{name:'Lançador',options:Spin.launchers},{name:'Corda',options:Spin.cords}];
   const slots=[...Spin.slots,...rigSlots];
-  const button=(id,label,primary=false)=>'<button data-do="'+id+'" class="'+(primary?'primary':'')+'">'+label+'</button>';
+  const button=(id,label,primary=false,attrs='')=>'<button data-do="'+id+'" class="'+(primary?'primary':'')+'" '+attrs+'>'+label+'</button>';
   function stats(b){
     const values=Spin.stats(b);
     return '<div class="stats">'+labels.map(([k,n])=>'<div class="stat"><small>'+n+' <b>'+nr(values[k])+'</b></small><span class="track"><i style="width:'+nr(values[k])+'%"></i></span></div>').join('')+'</div>';
@@ -144,7 +235,11 @@
   function gallery(){
     return '<div class="section-title"><h2>Minha garagem</h2><small>Escolha seu conjunto</small></div><div class="squad">'+builds.map((b,i)=>'<button class="preset" data-build="'+i+'" aria-pressed="'+(i===active)+'"><span class="gem" style="--c:'+b.color+'">'+['✦','⬢','✧'][i]+'</span><span>'+b.name+'<small>'+Spin.slots[1].options[b.parts[1]].name+' / '+Spin.slots[5].options[b.parts[5]].name+'</small></span></button>').join('')+'</div>';
   }
+  function releasePreviews(){
+    document.querySelectorAll('[data-prize-preview]').forEach(canvas=>Spin.releasePreview?.(canvas));
+  }
   function home(){
+    releasePreviews();
     app.innerHTML='<section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu Spin, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
   }
   function drawPartThumbnail(canvas,b,index){
@@ -200,6 +295,7 @@
   }
   function workshop(){
     previewOption=null;
+    releasePreviews();
     const b=build(), options=slots[slot].options, sel=slot<6?b.parts[slot]:slot===6?b.launcher:b.cord;
     const selected=options[sel], part=slot<6;
     const details=part?'<span>'+selected.mass+' g</span><span>'+selected.shape+' faces</span><span>Altura '+selected.height.toFixed(2)+'</span>':'<span>Equipado no lançamento</span>';
@@ -207,7 +303,7 @@
     const stage=app.querySelector('.workshop-bench .stage');
     stage.insertAdjacentHTML('beforeend','<div class="mobile-workshop-stats stats">'+app.querySelector('.workshop-specs .stats').innerHTML+'</div>');
     const f=Spin.beastOf(b);
-    app.querySelector('.workshop-specs').insertAdjacentHTML('beforeend','<section class="beast-select"><label for="beast">Fera Bit</label><select id="beast">'+Spin.beasts.map(v=>'<option value="'+v.id+'" '+(v.id===f.id?'selected':'')+'>'+v.name+' · '+v.element+'</option>').join('')+'</select><div style="color:'+f.color+'">'+Spin.sigil(f)+'<strong>'+f.skill+'</strong></div><small>'+Spin.beastEffects[f.id]+'</small></section>');
+    app.querySelector('.workshop-specs').insertAdjacentHTML('beforeend','<section class="beast-select"><label for="beast">Fera Bit</label><select id="beast">'+Spin.beasts.map(v=>'<option value="'+v.key+'" '+(v.key===f.key?'selected':'')+'>'+v.name+' · '+v.element+'</option>').join('')+'</select><div style="color:'+f.color+'">'+Spin.sigil(f)+'<strong>'+f.skill+'</strong></div><small>'+Spin.beastEffects[f.id]+'</small></section>');
     app.querySelectorAll('[data-thumbnail]').forEach(canvas=>drawPartThumbnail(canvas,b,+canvas.dataset.thumbnail));
   }
   function selector(label,id,items,current){
@@ -216,23 +312,55 @@
   function meter(name,id,color){
     return '<div class="meter"><small><b>'+name+'</b><span id="'+id+'Text"></span></small><span class="track"><i id="'+id+'" style="background:'+color+'"></i></span></div>';
   }
+  function resultDetail(b){
+    const s=b?.summary||{};
+    const loser=s.loser;
+    const loserText=loser==='player'?'seu pião':loser==='cpu'?'o rival':'os dois piões';
+    const seconds=value=>Number.isFinite(value)?value.toFixed(1).replace('.',','):'';
+    let decisive='';
+    if(s.reason==='Desmonte'){
+      decisive='O último choque quebrou a trava '+(loser==='player'?'do seu pião':'do rival')+(s.guarded?' e a guarda absorveu parte do impacto':'')+'.';
+    }else if(s.reason==='Saída da arena'){
+      decisive=(Number.isFinite(s.impactTime)?'O último choque aos '+seconds(s.impactTime)+' s empurrou ':'A arena expulsou ')+loserText+' pela abertura.';
+    }else if(s.reason==='Fim de giro'){
+      decisive=(loser==='player'?'Seu pião':'O rival')+' ficou sem giro'+(Number.isFinite(s.impactTime)?' após o choque aos '+seconds(s.impactTime)+' s':'')+'.';
+    }else if(s.reason==='Queda simultânea'){
+      decisive='Os dois piões caíram no mesmo passo.';
+    }else if(s.reason==='Tempo esgotado'){
+      decisive=s.winner==='draw'?'O tempo acabou com os dois piões em condição equivalente.':'O limite de '+Spin.rules.timeLimit+' s chegou; venceu quem conservou mais giro e trava.';
+    }
+    const moves=s.moves||b?.moves||{player:{},cpu:{}};
+    const spent=side=>Math.round(moves[side]?.spin||0);
+    const chips=[
+      ['Seu giro em comandos',spent('player')],
+      ['Giro do rival',spent('cpu')],
+      ['Seus impulsos',moves.player?.boost||0],
+      ['Suas guardas',moves.player?.guard||0],
+      ['Impactos',b?.hits||0]
+    ];
+    return '<div class="result-breakdown"><p class="result-decisive">'+decisive+'</p><div class="result-spend">'+
+      chips.map(([label,value])=>'<span>'+label+' <b>'+value+'</b></span>').join('')+'</div></div>';
+  }
   function arenaPage(){
-    const b=build(),r=rivals(), rig=Spin.rig(b), fighting=battle&&!battle.result;
-    const opponent=online?'Jogador conectado':r.name+' · peças sorteadas';
-    const settings='<details class="launch-settings" '+(settingsOpen?'open':'')+'><summary><span><small>CONFRONTO</small><strong>'+arena().name+' · '+opponent+'</strong></span><span class="settings-edit">Alterar</span></summary><div class="settings-content">'+selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+(online?'':selector('Adversário','rival',Spin.presets,rivalId)+'<p class="note">As peças do rival são sorteadas a cada duelo.</p>')+'</div></details>';
+    releasePreviews();
+    const b=build(),r=rivals(), rig=Spin.rig(b), profile=Spin.profileOf(r), fighting=battle&&!battle.result;
+    const opponent=online?'Jogador conectado':r.name+' · '+profile.label;
+    const settings='<details class="launch-settings" '+(settingsOpen?'open':'')+'><summary><span><small>CONFRONTO</small><strong>'+arena().name+' · '+opponent+'</strong></span><span class="settings-edit">Alterar</span></summary><div class="settings-content">'+selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+(online?'':'<p class="note">'+r.name+' · perfil '+profile.label+' · '+Spin.rig(r).launcher.name+' × '+Spin.rig(r).cord.name+'</p>'+selector('Adversário','rival',Spin.presets,rivalId)+'<p class="note">As peças do rival são sorteadas a cada duelo.</p>')+'</div></details>';
     const setup='<div class="launch-setup">'+
       '<label class="launch-aim" for="aim"><span>Direção de entrada</span><output id="degrees">'+aim+'°</output></label><input id="aim" aria-label="Ângulo de entrada" type="range" min="-55" max="55" value="'+aim+'">'+
       '<div class="aim-labels"><span>ESQUERDA</span><span>CENTRO</span><span>DIREITA</span></div>'+
       '<div class="launch-meter"><div class="launch-meter-label"><strong>'+(pullStart===null?'Prepare sua puxada':'Escolha o momento de soltar')+'</strong><small>Solte na faixa verde</small></div><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div></div>'+
       button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true)+
       '<p class="launch-rig">'+rig.launcher.name+' · '+rig.cord.name+'</p>'+settings+'</div>';
-    const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2. A esquiva custa 4 de giro e recarrega em 2,4 s. Nenhum comando gasta trava: ela só cai com impactos e Feras Bit.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+button('dodge','Esquiva · E')+button('beast','Invocar '+Spin.beastOf(b).name)+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
+    const controls='<p class="note">O impulso mira o adversário e custa '+Spin.costs.boost+' de giro. A guarda absorve parte do próximo impacto por '+Spin.rules.guard.duration.toFixed(2).replace('.',',')+' s e custa '+Spin.costs.guard+'. A esquiva custa '+Spin.costs.dodge+' de giro e recarrega em '+Spin.rules.dodge.cooldown.toFixed(1).replace('.',',')+' s. Nenhum comando gasta trava: ela só cai com impactos e Feras Bit.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true,'aria-keyshortcuts="Space"')+button('guard','Guarda · G',false,'aria-keyshortcuts="G"')+button('dodge','Esquiva · E',false,'aria-keyshortcuts="E"')+button('beast','Fera · F',false,'aria-keyshortcuts="F"')+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
-    const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>'+prizeMarkup():'';
+    const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" tabindex="-1"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p>'+resultDetail(battle)+'</div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>'+prizeMarkup():'';
     const lobby='<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
-    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout '+(fighting?'battle-active':'')+'"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info launch-feedback">'+launchText+'</p>'+controls:end):release?'<p class="info">Spin lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
+    app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout '+(fighting?'battle-active':'')+'"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p><p id="rivalCue" class="rival-cue" role="status" aria-live="polite"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info launch-feedback">'+launchText+'</p>'+controls:end):release?'<p class="info">Spin lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
     if(!battle&&prizes.length)app.insertAdjacentHTML('beforeend',prizeMarkup());
     hud();
+    const resultPanel=app.querySelector('.result[tabindex]');
+    if(resultPanel)requestAnimationFrame(()=>resultPanel.focus({preventScroll:true}));
   }
   function hud(){
     if(page!=='arena')return;
@@ -240,13 +368,21 @@
       $('#'+id).style.width=(t?nr(100*t.spin/t.launchSpin):100)+'%';
       $('#'+id+'Text').textContent=t?Math.round(t.spin)+' giro · '+nr(t.lock)+' trava':'Pronto';
     }
-    $('#roundInfo').textContent=battle?'Tempo '+battle.time.toFixed(1)+' s  /  Impactos '+battle.hits:'Seu Spin tem o contorno verde.';
+    $('#roundInfo').textContent=battle?'Tempo '+battle.time.toFixed(1)+' / '+Spin.rules.timeLimit+' s  ·  Impactos '+battle.hits:'Seu Spin tem o contorno verde.';
+    const charging=Boolean(battle&&!battle.result&&battle.cpu.windup>0);
+    const cue=$('#rivalCue');
+    if(cue){
+      cue.textContent=charging?'Rival preparando impulso — guarda ou esquiva!':'';
+      cue.classList.toggle('on',charging);
+    }
+    if(charging&&!cueOn)Spin.audio.play('telegraph');
+    cueOn=charging;
     const summon=$('[data-do="beast"]');
     if(summon&&battle){
-      summon.disabled=battle.beastUsed||battle.time<3;
-      summon.textContent=battle.beastUsed?'Fera invocada':battle.time<3?'Despertando · '+Math.ceil(3-battle.time)+' s':'Invocar '+Spin.beastOf(battle.player.build).name;
+      summon.disabled=battle.beastUsed||battle.time<Spin.rules.beast.ready;
+      summon.textContent=battle.beastUsed?'Fera invocada':battle.time<Spin.rules.beast.ready?'Despertando · '+Math.ceil(Spin.rules.beast.ready-battle.time)+' s':'Invocar '+Spin.beastOf(battle.player.build).name;
     }
-    if(battle&&!battle.result)for(const [id,cd,cost] of [['boost','cooldown',9],['guard','guardCooldown',5],['dodge','dodgeCooldown',Spin.dodgeCost]]){
+    if(battle&&!battle.result)for(const [id,cd,cost] of [['boost','cooldown',Spin.costs.boost],['guard','guardCooldown',Spin.costs.guard],['dodge','dodgeCooldown',Spin.costs.dodge]]){
       const btn=$('[data-do="'+id+'"]');
       if(btn){
         btn.disabled=battle.player[cd]>0||(id==='dodge'?battle.player.spin<=cost:battle.player.spin<cost);
@@ -265,7 +401,7 @@
     if(online){
       if(!online.connected||localReady)return;
       localReady={build:Spin.copy(build()),power:p.power,angle:p.angle};
-      online.send({type:'ready',...localReady});
+      online.send({type:'ready',version:Spin.protocol,build:Spin.exportBuild(localReady.build),power:localReady.power,angle:localReady.angle});
       pullStart=null;onlineStatus='Aguardando o lançamento do adversário…';
       if(online.host)startOnline();if(!battle)arenaPage();return;
     }
@@ -318,20 +454,7 @@
     else if(d.do==='pull')launch();
     else if(d.do==='retry'){closeOnline();cpuBuild=rollRival();battle=null;pullStart=null;arenaPage();}
     else if(d.do==='skip'){battle.cinematic=null;arenaPage();}
-    else if(d.do==='beast'&&battleAction('beast')){
-      const f=Spin.beastOf(build()),fx=document.createElement('div');
-      fx.className='summoning';fx.style.setProperty('--aura',f.color);
-      fx.innerHTML='<div class="spirit">'+Spin.sigil(f)+'</div><strong>'+f.skill+'</strong>';
-      fx.dataset.element=f.element;
-      for(let i=0;i<24;i++){
-        const shard=document.createElement('i');
-        shard.style.setProperty('--angle',(i*15)+'deg');
-        shard.style.setProperty('--reach',(80+(i%5)*15)+'px');
-        fx.append(shard);
-      }
-      $('.board').append(fx);Spin.audio.play('boost');hud();
-      setTimeout(()=>fx.remove(),3200);
-    }
+    else if(d.do==='beast')summonBeast();
     else if(d.do){if(battleAction(d.do))Spin.audio.play(d.do);hud();}
   });
   app.addEventListener('toggle',e=>{
@@ -342,7 +465,7 @@
     if(e.target.id==='aim'){aim=+e.target.value;$('#degrees').textContent=aim+'°';}
   });
   app.addEventListener('change',e=>{
-    if(e.target.id==='beast'){build().beast=+e.target.value;persist();workshop();$('#beast').focus();return;}
+    if(e.target.id==='beast'){const beast=Spin.beastByKey(e.target.value);if(!beast)return;build().beast=beast.key;persist();workshop();$('#beast').focus();return;}
     if(e.target.id==='map'||e.target.id==='rival'){
       if(e.target.id==='map')arenaId=+e.target.value;else {rivalId=+e.target.value;cpuBuild=rollRival();}
       const id=e.target.id;pullStart=null;arenaPage();$('#'+id).focus();
@@ -359,8 +482,10 @@
   for(const event of ['pointerup','pointercancel','lostpointercapture'])app.addEventListener(event,()=>{drag=null;});
   window.addEventListener('keydown',e=>{
     if(page!=='arena'||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,a'))return;
-    if(battle&&!battle.result&&(e.code==='Space'||e.code==='KeyG'||e.code==='KeyE')){
-      e.preventDefault();const action=e.code==='Space'?'boost':e.code==='KeyE'?'dodge':'guard';if(battleAction(action))Spin.audio.play(action);hud();
+    if(battle&&!battle.result&&(e.code==='Space'||e.code==='KeyG'||e.code==='KeyE'||e.code==='KeyF')){
+      e.preventDefault();
+      if(e.code==='KeyF'){summonBeast();return;}
+      const action=e.code==='Space'?'boost':e.code==='KeyE'?'dodge':'guard';if(battleAction(action))Spin.audio.play(action);hud();
     }else if(!battle&&e.code==='Space'&&!e.target.matches('button')){e.preventDefault();launch();}
   });
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');

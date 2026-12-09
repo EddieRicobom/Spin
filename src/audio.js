@@ -76,6 +76,9 @@
     } else if (reason === 'Saída da arena') {
       scrape(at, .32, 2300, 280, .65);
       tone(at + .26, .15, 126, 52, .42);
+    } else if (reason === 'Tempo esgotado') {
+      tone(at, .22, 392, 294, .24, 'triangle');
+      tone(at + .18, .3, 294, 196, .2, 'triangle');
     } else {
       tone(at, .18, 185, 125, .29);
       tone(at + .14, .24, 146, 94, .29);
@@ -109,6 +112,10 @@
       case 'boost':
         scrape(at, .19, 520, 2650, .62);
         tone(at, .14, 105, 280, .23, 'triangle');
+        break;
+      case 'telegraph':
+        tone(at, .1, 520, 760, .15, 'triangle');
+        scrape(at + .02, .07, 1400, 620, .08);
         break;
       case 'finish': finish(at, value); break;
     }

@@ -2,13 +2,28 @@
 (() => {
 
   Spin.physicsStep=1/60;
+  Spin.costs={boost:3,guard:2,dodge:4};
+  Spin.rules={
+    boost:{cost:Spin.costs.boost,cooldown:2.0,impulse:.58},
+    guard:{cost:Spin.costs.guard,duration:.62,cooldown:1.9,factor:.30},
+    dodge:{cost:Spin.costs.dodge,cooldown:2.4},
+    spin:{base:1.35,stamina:.007,speed:.20},
+    lock:{base:8.8,attack:.15,mass:.03,stability:.009},
+    beast:{ready:3},timeLimit:75
+  };
+  Spin.profiles={
+    equilibrado:{label:'Equilibrado',reserve:.30,range:.34,guardDistance:.34,guardClosing:.40,edge:.76,windup:.20},
+    defensivo:{label:'Defensivo',reserve:.42,range:.50,guardDistance:.42,guardClosing:.30,edge:.70,windup:.26},
+    agressivo:{label:'Agressivo',reserve:.22,range:.27,guardDistance:.28,guardClosing:.55,edge:.82,windup:.16}
+  };
+  Spin.profileOf=build=>Spin.profiles[build?.profile]||Spin.profiles.equilibrado;
   Spin.atGate=(angle,arena)=>Math.cos((angle-arena.rotation)*arena.gates)>Math.cos(arena.opening*arena.gates);
   Spin.floorZ=(arena,x,y)=>arena.slope*.5*(x*x+y*y);
   function top(build,x,vx,vy,charge) {
     const stats=Spin.stats(build);
     const launchSpin=2.4*(74+26*charge);
     return {build,stats,body:Spin.contactBody(build),x,y:0,vx,vy,launchSpin,spin:launchSpin,lock:100,radius:.10*stats.radius,
-      z:0,vz:0,leanX:0,leanY:0,leanVX:0,leanVY:0,grounded:true,angle:0,cooldown:0,guard:0,guardCooldown:0,dodgeCooldown:0,dodgeTime:0,knockback:0,orbit:x<0?1:-1};
+      z:0,vz:0,leanX:0,leanY:0,leanVX:0,leanVY:0,grounded:true,angle:0,cooldown:0,guard:0,guardCooldown:0,dodgeCooldown:0,dodgeTime:0,knockback:0,windup:0,orbit:x<0?1:-1};
   }
   function snapshot(m) {
     const copy = t => ({x:t.x,y:t.y,vx:t.vx,vy:t.vy,z:t.z,vz:t.vz,leanX:t.leanX,leanY:t.leanY,spin:t.spin,lock:t.lock,angle:t.angle,guard:t.guard,dodgeTime:t.dodgeTime,radius:t.radius});
@@ -22,23 +37,29 @@
   }
   Spin.newBattle=function(build,rival,arena,power,angle){
     const rad=angle*Math.PI/180, v=.53+power*.52;
+    const cord=Spin.cords[rival.cord]||Spin.cords[0];
+    const cpuAim=180+(rival.profile==='agressivo'?-7:rival.profile==='defensivo'?5:0);
+    const cpuPull=Spin.pull(rival,.77*cord.duration,cpuAim);
+    const cpuRad=cpuPull.angle*Math.PI/180, cpuV=.53+cpuPull.power*.52;
     const match={arena,player:top(build,-.53,v*Math.cos(rad),v*Math.sin(rad),power),
-      cpu:top(rival,.53,-.67,.29,.83),time:0,contact:0,hits:0,flash:0,impact:null,result:null,aiTimer:1.8,events:[],history:[],finalEvent:null};
+      cpu:top(rival,.53,cpuV*Math.cos(cpuRad),cpuV*Math.sin(cpuRad),cpuPull.power),time:0,contact:0,hits:0,flash:0,impact:null,result:null,
+      aiTimer:1.8,events:[],history:[],finalEvent:null,summary:null,
+      moves:{player:{boost:0,guard:0,dodge:0,beast:0,spin:0},cpu:{boost:0,guard:0,dodge:0,beast:0,spin:0}}};
     for(const t of [match.player,match.cpu]) t.z=Spin.floorZ(arena,t.x,t.y);
     return match;
   };
   function boost(a,b) {
-    if(a.cooldown>0||a.spin<9)return false;
+    if(a.cooldown>0||a.spin<Spin.rules.boost.cost)return false;
     const dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy)||1;
-    const impulse=.58+a.stats.speed*.009;
-    a.vx+=dx/d*impulse;a.vy+=dy/d*impulse;a.spin-=5;a.cooldown=2.1;
+    const impulse=Spin.rules.boost.impulse+a.stats.speed*.009;
+    a.vx+=dx/d*impulse;a.vy+=dy/d*impulse;a.spin-=Spin.rules.boost.cost;a.cooldown=Spin.rules.boost.cooldown;
     return true;
   }
   function guard(a){
-    if(a.guardCooldown>0||a.spin<5)return false;
-    a.guard=.62;a.guardCooldown=1.9;a.spin-=2;return true;
+    if(a.guardCooldown>0||a.spin<Spin.rules.guard.cost)return false;
+    a.guard=Spin.rules.guard.duration;a.guardCooldown=Spin.rules.guard.cooldown;a.spin-=Spin.rules.guard.cost;return true;
   }
-  Spin.dodgeCost=4;
+  Spin.dodgeCost=Spin.rules.dodge.cost;
   function dodge(a,b){
     if(a.dodgeCooldown>0 || a.spin<=Spin.dodgeCost)return false;
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
@@ -48,13 +69,13 @@
     const side=Math.abs(outward)<.02?a.orbit:-Math.sign(outward);
     a.vx=a.vx*.48+side*tx*1.2;
     a.vy=a.vy*.48+side*ty*1.2;
-    a.spin-=Spin.dodgeCost;a.dodgeTime=.32;a.dodgeCooldown=2.4;
+    a.spin-=Spin.rules.dodge.cost;a.dodgeTime=.32;a.dodgeCooldown=Spin.rules.dodge.cooldown;
     return true;
   }
   Spin.action=function(b,action,actor='player'){
     if(!b||b.result)return false;
     if(action==='beast'){
-      if((actor==='player'?b.beastUsed:b.cpuBeastUsed)||b.time<3)return false;
+      if((actor==='player'?b.beastUsed:b.cpuBeastUsed)||b.time<Spin.rules.beast.ready)return false;
       const a=b[actor],r=b[actor==='player'?'cpu':'player'],f=Spin.beastOf(a.build);
       if(actor==='player')b.beastUsed=true;else b.cpuBeastUsed=true;
       const dx=r.x-a.x,dy=r.y-a.y,d=Math.hypot(dx,dy)||1;
@@ -73,12 +94,17 @@
         case 10:a.guard=1.7;a.lock=Math.min(100,a.lock+15);break;
         case 11:a.spin+=7;a.vx-=a.x;a.vy-=a.y;break;
       }
+      b.moves[actor].beast++;
       record(b,'beast',{actor,id:f.id,x:a.x,y:a.y});
       return true;
     }
     const self=b[actor],opponent=b[actor==='player'?'cpu':'player'];
     const ok=action==='boost'?boost(self,opponent):action==='dodge'?dodge(self,opponent):action==='guard'&&guard(self);
-    if(ok)record(b,action,{actor});
+    if(ok){
+      const cost=Spin.rules[action]?.cost||0;
+      b.moves[actor][action]++;b.moves[actor].spin+=cost;
+      record(b,action,{actor,cost});
+    }
     return ok;
   };
   function move(a,b,arena,dt) {
@@ -118,7 +144,7 @@
     a.leanVX*=damping;a.leanVY*=damping;
     a.leanX=Math.max(-.7,Math.min(.7,a.leanX+a.leanVX*dt));
     a.leanY=Math.max(-.7,Math.min(.7,a.leanY+a.leanVY*dt));
-    a.spin=Math.max(0,a.spin-(1.65-a.stats.stamina*.009+Math.hypot(a.vx,a.vy)*.28)*dt);
+    a.spin=Math.max(0,a.spin-(Spin.rules.spin.base-a.stats.stamina*Spin.rules.spin.stamina+Math.hypot(a.vx,a.vy)*Spin.rules.spin.speed)*dt);
     a.angle+=a.spin*Spin.angularSpeedPerSpin*dt;
     a.cooldown=Math.max(0,a.cooldown-dt);a.guard=Math.max(0,a.guard-dt);a.guardCooldown=Math.max(0,a.guardCooldown-dt);
     a.dodgeTime=Math.max(0,a.dodgeTime-dt);a.dodgeCooldown=Math.max(0,a.dodgeCooldown-dt);
@@ -131,13 +157,14 @@
     }
   }
   function hit(a,b,speed,drive){
-    const factor=a.guard>0?.30:1;
+    const factor=a.guard>0?Spin.rules.guard.factor:1;
     // Glancing contact scrubs spin. A committed approach can break a lock.
     const closingBlow=Math.max(0,speed-.55)*(.20+1.65*drive);
     // Only the top receiving the stronger approach risks losing lock.
     const incoming=Math.max(0,2*drive-1);
-    a.lock-=closingBlow*(3.36+b.stats.attack*.0728)*(1.45-a.stats.stability*.009)*factor*incoming;
-    a.spin=Math.max(0,a.spin-speed*(.95+.55*drive)*(a.stats.damp?.54:1)*factor);
+    const force=b.stats.attack+b.stats.mass*Spin.rules.lock.mass;
+    a.lock-=closingBlow*(Spin.rules.lock.base+force*Spin.rules.lock.attack)*(1.45-a.stats.stability*Spin.rules.lock.stability)*factor*incoming;
+    a.spin=Math.max(0,a.spin-speed*(.15+1.45*drive)*(a.stats.damp?.54:1)*factor);
   }
   function loss(t){
     if(Math.hypot(t.x,t.y)>1.05)return 'Saída da arena';
@@ -148,21 +175,38 @@
   // Rivals adapt their choices to their equipped parts and the current threat.
   function rivalAction(m) {
     const player=m.player, rival=m.cpu;
+    const profile=Spin.profileOf(rival.build);
     const dx=player.x-rival.x,dy=player.y-rival.y;
     const distance=Math.hypot(dx,dy)||1;
-    const closing=((rival.vx-player.vx)*dx+(rival.vy-player.vy)*dy)/distance;
+    const closing=((player.vx-rival.vx)*dx+(player.vy-rival.vy)*dy)/distance;
     const edge=Math.hypot(rival.x,rival.y);
     const outward=edge?(rival.x*rival.vx+rival.y*rival.vy)/edge:0;
+    const spinRatio=rival.launchSpin?rival.spin/rival.launchSpin:0;
+    const lowSpin=spinRatio<.18;
+    const boostOutward=(player.x-rival.x)*rival.x+(player.y-rival.y)*rival.y;
     let action='';
-    if(edge>.75 && outward>.35 && dodge(rival,player)) action='dodge';
-    else if(distance<.34 && closing>.35 && guard(rival)) action='guard';
-    else {
-      const aggressive=rival.stats.attack>rival.stats.defense+20;
-      const canAttack=distance>(aggressive?.23:.34) && rival.spin>(aggressive?18:32);
-      if(canAttack && boost(rival,player)) action='boost';
+    if(!m.cpuBeastUsed && m.time>6 && (spinRatio<.38 || rival.lock<50) && Spin.action(m,'beast','cpu')) action='beast';
+    else if(!lowSpin && edge>profile.edge && outward>.30 && Spin.action(m,'dodge','cpu')) action='dodge';
+    else if(!lowSpin && distance<profile.guardDistance && closing>profile.guardClosing && Spin.action(m,'guard','cpu')) action='guard';
+    else if(rival.cooldown<=0 && spinRatio>profile.reserve && distance>profile.range &&
+      !(edge>profile.edge*.85 && boostOutward>0)){
+      rival.windup=profile.windup;
+      record(m,'telegraph',{actor:'cpu',kind:'boost',duration:profile.windup});
+      action='telegraph';
     }
-    if(action)record(m,action,{actor:'cpu'});
     m.aiTimer=action==='guard'?.45:action==='dodge'?.8:.55;
+  }
+  function finish(m,reason,winner){
+    m.result={winner,reason};
+    m.history.push(snapshot(m));
+    const loser=winner==='draw'?'both':winner==='player'?'cpu':'player';
+    const latestImpact=[...m.events].reverse().find(e=>e.type==='impact');
+    const impact=latestImpact && m.time-latestImpact.time<.5 ? latestImpact : null;
+    m.summary={reason,winner,loser,time:+m.time.toFixed(2),
+      impactTime:impact?+impact.time.toFixed(2):null,damage:impact?.damage?.[loser]||0,
+      spinDamage:impact?.spinDamage?.[loser]||0,guarded:Boolean(impact?.guarded?.[loser]),
+      moves:{player:{...m.moves.player},cpu:{...m.moves.cpu}}};
+    m.finalEvent=record(m,'finish',{...m.result,loser,impact,summary:m.summary,positions:snapshot(m)});
   }
   Spin.step=function(m,dt){
     if(m.result)return;
@@ -170,7 +214,11 @@
     m.history.push(snapshot(m));
     while(m.history.length>1&&m.time-m.history[0].time>1)m.history.shift();
     m.time+=dt;m.aiTimer-=dt;m.contact=Math.max(0,m.contact-dt);m.flash=Math.max(0,m.flash-dt);
-    if(!m.online&&m.aiTimer<=0)rivalAction(m);
+    if(b.windup>0){
+      b.windup=Math.max(0,b.windup-dt);
+      if(b.windup===0)Spin.action(m,'boost','cpu');
+    }
+    if(!m.online&&m.aiTimer<=0&&b.windup<=0)rivalAction(m);
     const distance=Math.hypot(a.x-b.x,a.y-b.y);
     const travel=Math.hypot(a.vx-b.vx,a.vy-b.vy);
     const near=distance<a.body.bound+b.body.bound+travel*dt+.01;
@@ -190,22 +238,21 @@
       const {speed,drive,slip,impulse}=response;
       if(speed>.35){a.knockback=.45;b.knockback=.45;}
       if(m.contact>0||speed<=.11)continue;
-      const guarded={player:a.guard>0,cpu:b.guard>0},before={player:a.lock,cpu:b.lock};
+      const guarded={player:a.guard>0,cpu:b.guard>0},before={player:a.lock,cpu:b.lock},spinBefore={player:a.spin,cpu:b.spin};
       hit(a,b,speed,1-drive);hit(b,a,speed,drive);
       m.hits++;m.contact=.16;m.flash=.23;
       m.impact={x:c.x,y:c.y,z:c.z};
       record(m,'impact',{...m.impact,intensity:speed,bearing:Math.atan2(c.ny,c.nx),guarded,
         normal:[c.nx,c.ny,c.nz],playerSlot:c.playerSlot,cpuSlot:c.cpuSlot,slip,impulse,
-        damage:{player:before.player-a.lock,cpu:before.cpu-b.lock}});
+        damage:{player:before.player-a.lock,cpu:before.cpu-b.lock},
+        spinDamage:{player:spinBefore.player-a.spin,cpu:spinBefore.cpu-b.spin}});
     }
     let la=loss(a),lb=loss(b);
-    if(la||lb){
-      m.result={winner:la&&lb?'draw':la?'cpu':'player',reason:la&&lb?'Queda simultânea':la||lb};
-      m.history.push(snapshot(m));
-      const loser=la&&lb?'both':la?'player':'cpu';
-      const latestImpact=[...m.events].reverse().find(e=>e.type==='impact');
-      const impact=latestImpact && m.time-latestImpact.time<.5 ? latestImpact : null;
-      m.finalEvent=record(m,'finish',{...m.result,loser,impact,positions:snapshot(m)});
+    if(la||lb)finish(m,la&&lb?'Queda simultânea':la||lb,la&&lb?'draw':la?'cpu':'player');
+    else if(m.time>=Spin.rules.timeLimit){
+      const playerScore=a.spin/(a.launchSpin||1)*.7+a.lock/100*.3;
+      const cpuScore=b.spin/(b.launchSpin||1)*.7+b.lock/100*.3;
+      finish(m,'Tempo esgotado',Math.abs(playerScore-cpuScore)<.01?'draw':playerScore>cpuScore?'player':'cpu');
     }
   };
 })();

@@ -67,9 +67,9 @@ Spin.slots.forEach((slot,category)=>{
 });
 Spin.colors = ['#9c68ff','#ff785d','#50ccda','#c5ef49','#f277b6'];
 Spin.presets = [
-  {name:'Véspera', parts:[0,0,0,1,0,0], color:Spin.colors[0]},
-  {name:'Muralha', parts:[2,1,1,0,0,2], color:Spin.colors[1]},
-  {name:'Órbita', parts:[1,2,0,2,2,1], color:Spin.colors[2]}
+  {name:'Véspera', profile:'equilibrado', parts:[0,0,0,1,0,0], color:Spin.colors[0]},
+  {name:'Muralha', profile:'defensivo', parts:[2,1,1,0,0,2], color:Spin.colors[1]},
+  {name:'Órbita', profile:'agressivo', parts:[1,2,0,2,2,1], color:Spin.colors[2]}
 ];
 Spin.stats = function(build) {
   const parts = Spin.slots.map((s,i)=>s.options[build.parts[i]]);
@@ -99,7 +99,30 @@ Spin.beasts=[
  ['Cão','Terra','Sentinela de pedra','3,4 13,11 20,10 29,4 26,18 21,23 18,29 13,27 9,21 5,18 3,4'],
  ['Porco','Água','Onda de retorno','2,12 5,4 13,10 22,10 29,4 30,14 26,22 22,27 10,27 5,23 2,12 10,17 12,22 21,22 23,17 10,17']
 ].map(([name,element,skill,path],i)=>({name,element,skill,path,points:path.split(' ').map(p=>p.split(',').map(Number)),color:({'Água':'#68ddff','Terra':'#ffc675','Madeira':'#8cf299','Metal':'#d6caff','Fogo':'#ff7957'})[element],id:i}));
-Spin.beastOf=b=>Spin.beasts[b.beast]||Spin.beasts[0];
+Spin.beastOf=b=>{
+  if(b&&typeof b.beast==='string')return Spin.beastByKey(b.beast)||Spin.beasts[0];
+  if(b&&Number.isInteger(b.beast))return Spin.beasts[b.beast]||Spin.beasts[0];
+  return Spin.beasts[0];
+};
 Spin.sigil=f=>'<svg viewBox="0 0 32 32" aria-hidden="true"><polyline points="'+f.path+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="bevel"/></svg>';
 
 Spin.beastEffects=['Recupera 9 de giro e libera a esquiva.','Ativa a guarda por 3 segundos.','Avança e libera outro impulso.','Salta e libera a esquiva.','Ergue e desequilibra o rival.','Drena até 8 de giro do rival.','Dispara em direção ao adversário.','Repara até 25 de trava e avança.','Salta de lado para mudar a trajetória.','Remove até 18 da trava rival.','Repara até 15 de trava e protege por 1,7 s.','Recupera 7 de giro e acelera rumo ao centro.'];
+
+// Stable identifiers keep saves and online builds valid when the catalog grows.
+const slug=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+Spin.slug=slug;
+Spin.slots.forEach(slot=>{
+  const used=new Set();
+  slot.options.forEach(part=>{
+    let id=slot.id+'-'+slug(part.name);
+    if(used.has(id)){let n=2;while(used.has(id+'-'+n))n++;id+='-'+n;}
+    used.add(id);part.id=id;
+  });
+});
+Spin.beasts.forEach(beast=>{beast.key='beast-'+slug(beast.name);});
+Spin.presets.forEach((preset,i)=>{preset.beast=Spin.beasts[[2,4,5][i]].key;});
+Spin.protocol=2;
+Spin.saveVersion=2;
+Spin.byId=(list,id)=>list.find(item=>item.id===id)||null;
+Spin.indexOfId=(list,id)=>list.findIndex(item=>item.id===id);
+Spin.beastByKey=key=>Spin.beasts.find(beast=>beast.key===key)||null;

@@ -144,3 +144,31 @@ main:has(.workshop-layout){width:min(1440px,96vw)}
   .battle-active .summoning strong{position:absolute;bottom:8px;margin:0;font-size:.85rem;background:#0d1929d9;padding:4px 10px;border-radius:5px}
   .battle-active .spirit{width:clamp(72px,20vw,120px)}
 }
+
+/* Boot fallback while the script initializes. */
+.boot{margin:24px 0;color:var(--muted);font:700 .9rem Consolas,monospace;letter-spacing:.04em}
+
+/* Titlebars wrap instead of clipping the action button on narrow phones. */
+.titlebar{flex-wrap:wrap}
+.titlebar>div{min-width:0;flex:1 1 240px}
+.titlebar .sub{overflow-wrap:anywhere}
+.titlebar>button,.titlebar>.btn{flex:0 0 auto}
+@media(max-width:520px){
+  .titlebar{gap:8px}
+  .titlebar h1{font-size:clamp(2rem,11vw,3rem)}
+  .titlebar .sub{font-size:.8rem}
+  .titlebar>button,.titlebar>.btn{font-size:.78rem;padding:8px 10px}
+}
+
+/* The result now explains the decisive moment and the spin budget. */
+.result-breakdown{margin-top:12px;padding-top:12px;border-top:1px solid #4b4961}
+.result-decisive{margin:0 0 10px;color:#e8e6f2;font-size:.94rem;line-height:1.45}
+.result-spend{display:flex;flex-wrap:wrap;gap:6px}
+.result-spend span{padding:5px 7px;border:1px solid #4b4961;border-radius:5px;color:#c7c4d8;font:.7rem Consolas,monospace}
+.result-spend b{color:var(--lime)}
+.result[tabindex]:focus{outline:3px solid var(--purple);outline-offset:3px}
+.rival-cue{min-height:1.25em;margin:3px 4px 0;color:#ffb36b;font:700 .78rem Consolas,monospace;letter-spacing:.03em}
+.rival-cue.on{animation:cue-pulse .8s ease-in-out infinite alternate}
+@keyframes cue-pulse{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.rival-cue.on{animation:none}}
+@media(max-width:760px){.result-breakdown{margin-top:10px}.result-spend span{font-size:.66rem}.result-decisive{font-size:.86rem}}

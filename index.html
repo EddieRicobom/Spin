@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#151723"><title>Spin • Arena de Spins</title><link rel="stylesheet" href="style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#151723"><meta name="description" content="Duelos de piões em 3D no navegador. Monte seu Spin, escolha a Fera Bit, acerte a puxada e dispute a arena."><meta property="og:title" content="Spin Arena"><meta property="og:description" content="Monte seu Spin, acerte a puxada e dispute a arena."><meta property="og:type" content="website"><meta property="og:url" content="https://eddiericobom.github.io/Spin/"><meta name="twitter:card" content="summary"><title>Spin • Arena de Piões</title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"></head>
 <body>
 <header><a class="brand" href="#inicio" aria-label="Spin, início"><i aria-hidden="true">◉</i> SPIN</a><nav aria-label="Principal"><a href="#inicio">Início</a><a href="#oficina">Oficina</a><a href="#arena">Arena</a></nav><span class="record" id="record"></span></header>
-<main id="app"></main><noscript>Ative o JavaScript para jogar Spin.</noscript>
+<main id="app"><p class="boot" role="status">Carregando Spin…</p></main><noscript>Ative o JavaScript para jogar Spin.</noscript>
+<script>function spinBootError(){const app=document.getElementById('app');if(app&&app.querySelector('.boot'))app.innerHTML='<p class="boot" role="alert">Não foi possível iniciar o Spin. Recarregue a página.</p>';}window.addEventListener('error',spinBootError);window.addEventListener('unhandledrejection',spinBootError);setTimeout(spinBootError,8000);</script>
 <script defer src="src/catalog.js"></script><script defer src="src/launcher.js"></script><script defer src="src/model.js"></script><script defer src="src/contact.js"></script><script defer src="src/battle.js"></script><script defer src="src/preview-gl.js"></script><script defer src="src/audio.js"></script><script defer src="src/launch-gl.js"></script><script defer src="src/arena-gl.js"></script><script defer src="src/online.js"></script><script defer src="src/app.js"></script>
 </body></html>
