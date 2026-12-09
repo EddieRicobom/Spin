@@ -71,6 +71,7 @@
     #endif
     uniform vec3 hitLight, hitColor, shadowA, shadowB;
     uniform float hitPower;
+    uniform vec3 spiritLight, spiritTint;
     varying vec3 vColor,vNormal,vEye,vWorld;
     varying float vDepth,vEmission;
     vec3 flood(vec3 source,vec3 aim,vec3 tint,vec3 n,vec3 view){
@@ -108,6 +109,12 @@
       lit*=1.-.46*shade;
       float specHit=pow(max(0.,dot(n,normalize(v+hit/max(hitDist,.001)))),16.);
       lit+=hitColor*hitPower*(vColor*(.28+lambert)+.28*lambert+.60*specHit)/(1.+34.*hitDist*hitDist);
+      vec3 ray=spiritLight-vWorld;
+      float dist2=dot(ray,ray);
+      vec3 dir=ray*inversesqrt(max(.0001,dist2));
+      float diffuse=max(dot(n,dir),0.);
+      float glint=pow(max(dot(n,normalize(v+dir)),0.),20.);
+      lit+=spiritTint*(.1+vColor*(.45+.9*diffuse)+.45*glint)/(1.+9.*dist2);
       gl_FragColor=vec4(mix(lit,vec3(.055,.069,.105),smoothstep(3.1,6.4,vDepth)*.82),1.0);
     }`;
   function shader(gl,type,source){
@@ -127,7 +134,7 @@
     gl.deleteShader(vert);gl.deleteShader(frag);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
     const uniforms={}, attributes={};
-    for(const name of ['basis','scale','origin','eye','forward','right','up','lens','hitLight','hitPower','hitColor','shadowA','shadowB'])uniforms[name]=gl.getUniformLocation(program,name);
+    for(const name of ['basis','scale','origin','eye','forward','right','up','lens','hitLight','hitPower','hitColor','spiritLight','spiritTint','shadowA','shadowB'])uniforms[name]=gl.getUniformLocation(program,name);
     for(const name of ['position','normal','color','emission'])attributes[name]=gl.getAttribLocation(program,name);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     gl.clearColor(.035,.045,.072,1);
@@ -276,6 +283,14 @@
     gl.uniform3fv(uniforms.eye,eye);gl.uniform3fv(uniforms.forward,forward);gl.uniform3fv(uniforms.right,right);gl.uniform3fv(uniforms.up,up);
     gl.uniform2f(uniforms.lens,lens/aspect,lens);
     const clock=battle?.viewTime??((battle?.time??0)+(battle?.result&&!cinema?1:0));
+    const summon=battle?.events.findLast(e=>e.type==='beast'&&e.time<=clock);
+    const elapsed=summon?clock-summon.time:Infinity;
+    const aura=elapsed<9 && (!battle.result||cinema)
+      ? Math.min(1,elapsed/.25,(9-elapsed)/1.6) : 0;
+    const caster=units[0], beast=Spin.beastOf(caster.build);
+    const rgb=parseInt(beast.color.slice(1),16);
+    gl.uniform3fv(uniforms.spiritTint,[16,8,0].map(shift=>((rgb>>shift)&255)/255*aura*1.8));
+    gl.uniform3fv(uniforms.spiritLight,[caster.x,caster.y,(caster.z||0)+.24]);
     const hit=battle?.events.findLast(e=>e.type==='impact'&&e.time<=clock+.00001);
     const age=hit?Math.max(0,clock-hit.time):1;
     const force=hit?clamp((hit.intensity-.25)/1.55,0,1):0;
@@ -369,6 +384,27 @@
         const d=.018+phase*(.09+.23*force)*(.65+.35*Math.abs(Math.cos(j)));
         const sx=x+Math.cos(a)*d,sy=y+Math.sin(a)*d,sz=Math.max(floorHeight(arena,sx,sy)+.004,z+Math.abs(Math.sin(j*2.1))*d*.8-.07*phase*phase);
         tube(graphics,[sx,sy,sz],[sx+Math.cos(a)*(.016+.034*force),sy+Math.sin(a)*(.016+.034*force),sz+.02],.0035*(1-phase)+.0015,4,j%2?(guarded?'#8ceeff':'#ffc45a'):'#ffffff',1);
+      }
+    }
+    if(aura>0){
+      const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const t=reduced?.5:elapsed;
+      for(let i=0;i<(reduced?8:32);i++){
+        const phase=(t*.7+i*.618)%1;
+        const angle=i*2.4+t*.8;
+        let r=.14+phase*.13, h=.02, length=.035;
+        switch(beast.element){
+          case 'Água': r=.13+phase*.32; h=.015+.018*Math.sin(phase*Math.PI); break;
+          case 'Fogo': r=.16+.04*Math.sin(angle*3); h=.28*phase; length=.085; break;
+          case 'Madeira': h=.19*phase; r=.13+.09*Math.sin(phase*Math.PI); break;
+          case 'Terra': h=.13*Math.sin(phase*Math.PI); r=.17+phase*.15; break;
+          case 'Metal': h=.06+.07*Math.sin(angle); length=.09; break;
+        }
+        const x=caster.x+Math.cos(angle)*r,y=caster.y+Math.sin(angle)*r;
+        const z=Math.max(caster.z,floorHeight(arena,x,y))+.013+h;
+        const lift=beast.element==='Fogo'?length:.012;
+        tube(graphics,[x,y,z],[x-length*Math.sin(angle),y+length*Math.cos(angle),z+lift],
+          (.004+.006*Math.sin(phase*Math.PI))*aura,4,beast.color,1);
       }
     }
     if(launch&&Spin.launchGL)Spin.launchGL(renderer,build,launch.mark,launch.releaseProgress,launch.angle);

@@ -198,7 +198,7 @@
         fx.append(shard);
       }
       $('.board').append(fx);Spin.audio.play('boost');hud();
-      setTimeout(()=>fx.remove(),1900);
+      setTimeout(()=>fx.remove(),3200);
     }
     else if(d.do){if(Spin.action(battle,d.do))Spin.audio.play(d.do);hud();}
   });
