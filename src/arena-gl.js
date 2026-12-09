@@ -282,7 +282,8 @@
     const clock=battle?.viewTime??((battle?.time??0)+(battle?.result&&!cinema?1:0));
     const hit=battle?.events.findLast(e=>e.type==='impact'&&e.time<=clock+.00001);
     const age=hit?Math.max(0,clock-hit.time):1;
-    const phase=clamp(age/.32,0,1);
+    const force=hit?clamp((hit.intensity-.25)/1.55,0,1):0;
+    const phase=clamp(age/(.15+.25*force),0,1);
     const power=hit?(1-phase)**2*clamp(.65+hit.intensity,.72,2.35):0;
     const guarded=hit&&(hit.guarded.player||hit.guarded.cpu);
     gl.uniform3fv(uniforms.hitLight,hit?[hit.x,hit.y,hit.z]:[0,0,0]);
@@ -302,7 +303,7 @@
       if(i===0&&(hidePlayer||launch))return;
       const foot=floorHeight(arena,t.x,t.y), size=.10;
       const baseZ=t.z??foot, center=[t.x,t.y,baseZ+topMesh(state,t.build).height*size*.5];
-      const col=i?'#ff846b':'#d0fc63';
+      const col=t.dodgeTime>0?'#c7a1ff':i?'#ff846b':'#d0fc63';
       for(let j=0;j<28;j++){
         const a=TAU*j/28,b=TAU*(j+1)/28;
         function shadowPoint(r,angle){
@@ -330,10 +331,20 @@
     });
     if(hit && phase<1){
       const {x,y,z}=hit;
-      for(let j=0;j<13;j++){
-        const a=j*2.399,d=.035+phase*.18;
+      const count=4+Math.round(force*15),axis=hit.bearing??0;
+      if(guarded||force>.65){
+        const r=.022+phase*(guarded?.15:.24);
+        for(let j=0;j<18;j++){
+          const a=TAU*j/18,b=a+TAU/23;
+          tube(graphics,[x+r*Math.cos(a),y+r*Math.sin(a),z],[x+r*Math.cos(b),y+r*Math.sin(b),z],
+            .001+.003*(1-phase),4,guarded?'#62eaff':'#ffa44c',1);
+        }
+      }
+      for(let j=0;j<count;j++){
+        const a=axis+(j%2?Math.PI:0)+(force+.16)*Math.sin(j*2.399)*2.7;
+        const d=.018+phase*(.09+.23*force)*(.65+.35*Math.abs(Math.cos(j)));
         const sx=x+Math.cos(a)*d,sy=y+Math.sin(a)*d,sz=Math.max(floorHeight(arena,sx,sy)+.004,z+Math.abs(Math.sin(j*2.1))*d*.8-.07*phase*phase);
-        tube(graphics,[sx,sy,sz],[sx+Math.cos(a)*.042,sy+Math.sin(a)*.042,sz+.02],.0035*(1-phase)+.0015,4,j%2?(guarded?'#8ceeff':'#ffc45a'):'#ffffff',1);
+        tube(graphics,[sx,sy,sz],[sx+Math.cos(a)*(.016+.034*force),sy+Math.sin(a)*(.016+.034*force),sz+.02],.0035*(1-phase)+.0015,4,j%2?(guarded?'#8ceeff':'#ffc45a'):'#ffffff',1);
       }
     }
     if(launch&&Spin.launchGL)Spin.launchGL(renderer,build,launch.mark,launch.releaseProgress,launch.angle);

@@ -57,7 +57,7 @@
   function arenaPage(){
     const b=build(),r=rivals(), rig=Spin.rig(b), fighting=battle&&!battle.result;
     const setup=selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+selector('Adversário','rival',Spin.presets,rivalId)+'<label class="field">Ângulo de entrada <output id="degrees">'+aim+'°</output><input id="aim" aria-label="Ângulo de entrada" type="range" min="-55" max="55" value="'+aim+'"></label>'+rigCard(b)+'<p class="note info">Solte quando o marcador entrar na faixa verde.</p><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div>'+button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true);
-    const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
+    const controls='<p class="note">O impulso mira o adversário e custa 5 de giro. A guarda absorve parte do próximo impacto por 0,62 s e custa 2. A esquiva custa 4 de giro e recarrega em 2,4 s.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true)+button('guard','Guarda · G')+button('dodge','Esquiva · E')+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" role="status"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p></div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>':'';
     app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info">'+launchText+'</p>'+controls:end):release?'<p class="info">Pião lançado!</p>':setup)+'</section></div>';
@@ -70,9 +70,12 @@
       $('#'+id+'Text').textContent=t?Math.round(t.spin)+' giro · '+nr(t.lock)+' trava':'Pronto';
     }
     $('#roundInfo').textContent=battle?'Tempo '+battle.time.toFixed(1)+' s  /  Impactos '+battle.hits:'Seu pião tem o contorno verde.';
-    if(battle&&!battle.result)for(const [id,cd,cost] of [['boost','cooldown',9],['guard','guardCooldown',5]]){
+    if(battle&&!battle.result)for(const [id,cd,cost] of [['boost','cooldown',9],['guard','guardCooldown',5],['dodge','dodgeCooldown',Spin.dodgeCost]]){
       const btn=$('[data-do="'+id+'"]');
-      if(btn)btn.disabled=battle.player[cd]>0||battle.player.spin<cost;
+      if(btn){
+        btn.disabled=battle.player[cd]>0||(id==='dodge'?battle.player.spin<=cost:battle.player.spin<cost);
+        if(id==='dodge')btn.textContent=battle.player[cd]>0?'Esquiva · '+battle.player[cd].toFixed(1)+' s':'Esquiva · E';
+      }
     }
   }
   function launch(){
@@ -127,8 +130,8 @@
   for(const event of ['pointerup','pointercancel','lostpointercapture'])app.addEventListener(event,()=>{drag=null;});
   window.addEventListener('keydown',e=>{
     if(page!=='arena'||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,a'))return;
-    if(battle&&!battle.result&&(e.code==='Space'||e.code==='KeyG')){
-      e.preventDefault();const action=e.code==='Space'?'boost':'guard';if(Spin.action(battle,action))Spin.audio.play(action);hud();
+    if(battle&&!battle.result&&(e.code==='Space'||e.code==='KeyG'||e.code==='KeyE')){
+      e.preventDefault();const action=e.code==='Space'?'boost':e.code==='KeyE'?'dodge':'guard';if(Spin.action(battle,action))Spin.audio.play(action);hud();
     }else if(!battle&&e.code==='Space'&&!e.target.matches('button')){e.preventDefault();launch();}
   });
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -193,7 +196,7 @@
           const blend=Math.max(0,Math.min(1,(target-a.time)/(b.time-a.time||1)));
           const interpolate=name=>{
             const top={...battle[name]};
-            for(const key of ['x','y','vx','vy','spin','lock','angle','guard','radius','z','leanX','leanY'])
+            for(const key of ['x','y','vx','vy','spin','lock','angle','guard','dodgeTime','radius','z','leanX','leanY'])
               top[key]=a[name][key]+(b[name][key]-a[name][key])*blend;
             return top;
           };

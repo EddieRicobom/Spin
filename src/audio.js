@@ -103,6 +103,9 @@
         tone(at, .15, 470, 391, .24);
         tone(at + .025, .14, 705, 588, .12);
         break;
+      case 'dodge':
+        scrape(at,.14,2900,680,.36);
+        break;
       case 'boost':
         scrape(at, .19, 520, 2650, .62);
         tone(at, .14, 105, 280, .23, 'triangle');

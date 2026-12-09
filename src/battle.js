@@ -6,10 +6,10 @@
   function top(build,x,vx,vy,charge) {
     const stats=Spin.stats(build);
     return {build,stats,x,y:0,vx,vy,spin:74+26*charge,lock:100,radius:.10*stats.radius,
-      z:0,vz:0,leanX:0,leanY:0,leanVX:0,leanVY:0,grounded:true,angle:0,cooldown:0,guard:0,guardCooldown:0,knockback:0,orbit:x<0?1:-1};
+      z:0,vz:0,leanX:0,leanY:0,leanVX:0,leanVY:0,grounded:true,angle:0,cooldown:0,guard:0,guardCooldown:0,dodgeCooldown:0,dodgeTime:0,knockback:0,orbit:x<0?1:-1};
   }
   function snapshot(m) {
-    const copy = t => ({x:t.x,y:t.y,vx:t.vx,vy:t.vy,z:t.z,vz:t.vz,leanX:t.leanX,leanY:t.leanY,spin:t.spin,lock:t.lock,angle:t.angle,guard:t.guard,radius:t.radius});
+    const copy = t => ({x:t.x,y:t.y,vx:t.vx,vy:t.vy,z:t.z,vz:t.vz,leanX:t.leanX,leanY:t.leanY,spin:t.spin,lock:t.lock,angle:t.angle,guard:t.guard,dodgeTime:t.dodgeTime,radius:t.radius});
     return {time:m.time,player:copy(m.player),cpu:copy(m.cpu)};
   }
   function record(m,type,details={}) {
@@ -36,9 +36,22 @@
     if(a.guardCooldown>0||a.spin<5)return false;
     a.guard=.62;a.guardCooldown=1.9;a.spin-=2;return true;
   }
+  Spin.dodgeCost=4;
+  function dodge(a,b){
+    if(a.dodgeCooldown>0 || a.spin<=Spin.dodgeCost)return false;
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    const tx=d?-dy/d:0,ty=d?dx/d:1;
+    // Pick the lateral lane that leads inward. At the center follow the orbit.
+    const outward=a.x*tx+a.y*ty;
+    const side=Math.abs(outward)<.02?a.orbit:-Math.sign(outward);
+    a.vx=a.vx*.48+side*tx*1.2;
+    a.vy=a.vy*.48+side*ty*1.2;
+    a.spin-=Spin.dodgeCost;a.dodgeTime=.32;a.dodgeCooldown=2.4;
+    return true;
+  }
   Spin.action=function(b,action){
     if(!b||b.result)return false;
-    const ok=action==='boost'?boost(b.player,b.cpu):guard(b.player);
+    const ok=action==='boost'?boost(b.player,b.cpu):action==='dodge'?dodge(b.player,b.cpu):action==='guard'&&guard(b.player);
     if(ok)record(b,action,{actor:'player'});
     return ok;
   };
@@ -81,6 +94,7 @@
     a.spin=Math.max(0,a.spin-(3.6-a.stats.stamina*.024+Math.hypot(a.vx,a.vy)*.28)*dt);
     a.angle+=(4+a.spin*.18)*dt;
     a.cooldown=Math.max(0,a.cooldown-dt);a.guard=Math.max(0,a.guard-dt);a.guardCooldown=Math.max(0,a.guardCooldown-dt);
+    a.dodgeTime=Math.max(0,a.dodgeTime-dt);a.dodgeCooldown=Math.max(0,a.dodgeCooldown-dt);
     a.knockback=Math.max(0,a.knockback-dt);
     const r=Math.hypot(a.x,a.y);
     if(r>1-a.radius && !Spin.atGate(Math.atan2(a.y,a.x),arena)){
@@ -141,7 +155,7 @@
           const before={player:a.lock,cpu:b.lock};
           hit(a,b,speed,1-driveA);hit(b,a,speed,driveA);m.hits++;m.contact=.16;m.flash=.23;
           m.impact={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2+.06};
-          record(m,'impact',{x:m.impact.x,y:m.impact.y,z:m.impact.z,intensity:speed,guarded,
+          record(m,'impact',{x:m.impact.x,y:m.impact.y,z:m.impact.z,intensity:speed,bearing:Math.atan2(ny,nx),guarded,
             damage:{player:before.player-a.lock,cpu:before.cpu-b.lock}});
         }
       }
