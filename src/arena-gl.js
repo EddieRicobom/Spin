@@ -414,10 +414,39 @@
       const turn=visualAngle+(eliminated && !broken && cinema?settle*(2-settle)*.8:0);
       topDraws.push([t.build,center,size,turn,(t.leanX||0)+tip,t.leanY||0,broken?settle:0]);
     });
+    // Energy left in a spinning top leaves a broken luminous wake on the bowl.
+    if(battle&&!cinema&&!calm){
+      units.forEach((top,index)=>{
+        if(top.spin<=0)return;
+        const strength=clamp(top.spin/top.launchSpin,0,1);
+        const radius=(top.radius||.1)*(1.18+.12*strength);
+        const color=index?'#ff7968':'#d2fa65';
+        for(let arc=0;arc<3;arc++){
+          const start=top.angle*.7+arc*TAU/3;
+          for(let k=0;k<5;k++){
+            const a=start+k*.11,b=a+.08;
+            const point=angle=>{
+              const x=top.x+radius*Math.cos(angle),y=top.y+radius*Math.sin(angle);
+              return [x,y,floorHeight(arena,x,y)+.007];
+            };
+            tube(graphics,point(a),point(b),.0015+strength*.001,4,color,.8);
+          }
+        }
+      });
+    }
     if(hit && phase<1){
       const {x,y,z}=hit;
       if(!calm&&force>.2)floorWave(graphics,arena,x,y,.02+phase*(.1+.21*force),.014*(1-phase),hit.bearing||0,guarded?'#7ff4ff':'#ffba65');
       const count=4+Math.round(force*15),axis=hit.bearing??0;
+      if(!calm&&force>.35){
+        for(let ray=0;ray<8;ray++){
+          const a=axis+ray*TAU/8+phase*.12;
+          const inner=.015+phase*.08,outer=inner+(1-phase)*(.045+force*.07);
+          tube(graphics,[x+Math.cos(a)*inner,y+Math.sin(a)*inner,z],
+            [x+Math.cos(a)*outer,y+Math.sin(a)*outer,z+.012],.002*(1-phase)+.0008,4,
+            guarded?'#d4ffff':'#fff1bf',1);
+        }
+      }
       if(guarded||force>.65){
         const r=.022+phase*(guarded?.15:.24);
         for(let j=0;j<18;j++){

@@ -172,3 +172,19 @@ main:has(.workshop-layout){width:min(1440px,96vw)}
 @keyframes cue-pulse{from{opacity:.55}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.rival-cue.on{animation:none}}
 @media(max-width:760px){.result-breakdown{margin-top:10px}.result-spend span{font-size:.66rem}.result-decisive{font-size:.86rem}}
+
+/* Arena surfaces and contrast reinforce the two sides of the duel. */
+.arena-layout .hud{background:linear-gradient(110deg,#202c26,#191d2a 47%,#322421);border-color:#536373;box-shadow:0 8px 24px #05080e70}
+.arena-layout .meter:first-child b{color:#d2fa65}.arena-layout .meter:last-child b{color:#ff9b87}
+.arena-layout .hud .track{background:#080f19;border:1px solid #73828c44;height:10px;box-shadow:inset 0 2px 4px #0009}
+.arena-layout .hud .track i{border-radius:8px;box-shadow:0 0 9px currentColor}
+.arena-layout .board{border:1px solid #728a98;box-shadow:0 18px 44px #050812aa,inset 0 0 35px #77bdc51a}
+.arena-layout .panel{background:linear-gradient(155deg,#222d38,#171d29);border-color:#455c6a;box-shadow:0 12px 26px #05091066}
+.arena-controls button{border-color:#526a78;transition:filter .16s,border-color .16s,transform .16s}
+.arena-controls button:not(:disabled):active{transform:scale(.97)}
+.arena-controls [data-do=guard]{border-color:#4a98aa;color:#b9f4ff}
+.arena-controls [data-do=dodge]{border-color:#8273ba;color:#ddd0ff}
+.arena-controls [data-do=beast]{border-color:#b08c4f;color:#ffe4a6;background:linear-gradient(120deg,#3e3150,#433529)}
+.arena-controls [data-do=beast]:not(:disabled){box-shadow:inset 0 0 16px #d59a3333,0 0 12px #ffbc5340}
+@media(max-width:760px){.battle-active .hud{box-shadow:none}.battle-active .board{border-radius:10px}.battle-active .panel{box-shadow:none}.battle-active .arena-controls button{font-size:.76rem}}
+@media(prefers-reduced-motion:reduce){.arena-controls button{transition:none}}
