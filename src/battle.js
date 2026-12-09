@@ -51,6 +51,29 @@
   }
   Spin.action=function(b,action){
     if(!b||b.result)return false;
+    if(action==='beast'){
+      if(b.beastUsed||b.time<3)return false;
+      const a=b.player,r=b.cpu,f=Spin.beastOf(a.build);
+      b.beastUsed=true;
+      const dx=r.x-a.x,dy=r.y-a.y,d=Math.hypot(dx,dy)||1;
+      const charge=force=>{a.vx+=dx/d*force;a.vy+=dy/d*force;};
+      switch(f.id){
+        case 0:a.spin+=9;a.dodgeCooldown=0;break;
+        case 1:a.guard=3;break;
+        case 2:charge(.8);a.cooldown=0;break;
+        case 3:a.vz=.8;a.dodgeCooldown=0;break;
+        case 4:r.vz=.85;r.leanVX+=1;break;
+        case 5:r.spin=Math.max(1,r.spin-8);break;
+        case 6:charge(1.4);break;
+        case 7:a.lock=Math.min(100,a.lock+25);charge(.6);break;
+        case 8:a.vz=.55;a.vx-=dy/d*.85;a.vy+=dx/d*.85;break;
+        case 9:r.lock=Math.max(1,r.lock-18);break;
+        case 10:a.guard=1.7;a.lock=Math.min(100,a.lock+15);break;
+        case 11:a.spin+=7;a.vx-=a.x;a.vy-=a.y;break;
+      }
+      record(b,'beast',{actor:'player',id:f.id,x:a.x,y:a.y});
+      return true;
+    }
     const ok=action==='boost'?boost(b.player,b.cpu):action==='dodge'?dodge(b.player,b.cpu):action==='guard'&&guard(b.player);
     if(ok)record(b,action,{actor:'player'});
     return ok;

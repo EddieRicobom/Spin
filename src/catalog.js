@@ -58,3 +58,22 @@ Spin.arenas = [
   {name:'Caldeira', gates:2, opening:.24, slope:.24, rotation:0, note:'Duas saídas opostas. O piso inclinado traz os piões para o centro.'},
   {name:'Tridente', gates:3, opening:.32, slope:.15, rotation:-.5, note:'Três saídas largas e piso mais plano. Cuidado com o recuo.'}
 ];
+// Angular line engravings in a shared 32-unit die.
+Spin.beasts=[
+ ['Rato','Água','Maré furtiva','2,20 7,12 7,5 13,7 15,12 24,15 30,22 21,24 12,21 6,25 2,20'],
+ ['Boi','Terra','Muralha de barro','2,3 6,12 13,10 19,10 26,12 30,3 29,16 23,19 21,27 16,30 11,27 9,19 3,16 2,3'],
+ ['Tigre','Madeira','Garra de espinhos','3,6 10,8 16,6 22,8 29,6 26,20 20,26 16,29 9,25 5,20 3,6 11,14 7,16 13,20'],
+ ['Coelho','Madeira','Salto do bosque','8,18 4,3 8,2 15,15 20,2 24,3 20,18 25,23 19,29 11,28 6,23 8,18'],
+ ['Dragão','Terra','Crista sísmica','2,26 9,16 6,12 13,12 10,4 17,9 22,2 21,12 30,16 26,22 18,19 12,23 7,29 2,26'],
+ ['Serpente','Fogo','Espiral de brasa','2,27 14,28 21,23 19,18 9,16 6,10 12,4 23,4 29,9 23,13 16,9 13,11 24,16 27,23 19,30'],
+ ['Cavalo','Fogo','Galope solar','5,29 10,20 5,19 11,12 8,12 18,4 19,9 25,3 24,12 30,21 26,25 18,20 16,28 5,29'],
+ ['Cabra','Terra','Chifre de basalto','14,14 9,4 4,5 2,13 6,17 5,10 9,11 12,21 16,29 20,21 23,11 27,10 26,17 30,13 28,5 23,4 18,14'],
+ ['Macaco','Metal','Salto de prata','3,13 8,14 10,8 16,4 23,8 25,14 30,13 29,20 24,21 21,27 12,27 8,21 3,20 3,13 11,17 16,14 21,17'],
+ ['Galo','Metal','Espora de aço','5,28 11,20 7,15 5,8 12,12 11,4 17,9 20,2 22,11 28,10 25,16 31,18 24,20 20,28 15,23 5,28'],
+ ['Cão','Terra','Sentinela de pedra','3,4 13,11 20,10 29,4 26,18 21,23 18,29 13,27 9,21 5,18 3,4'],
+ ['Porco','Água','Onda de retorno','2,12 5,4 13,10 22,10 29,4 30,14 26,22 22,27 10,27 5,23 2,12 10,17 12,22 21,22 23,17 10,17']
+].map(([name,element,skill,path],i)=>({name,element,skill,path,points:path.split(' ').map(p=>p.split(',').map(Number)),color:({'Água':'#68ddff','Terra':'#ffc675','Madeira':'#8cf299','Metal':'#d6caff','Fogo':'#ff7957'})[element],id:i}));
+Spin.beastOf=b=>Spin.beasts[b.beast]||Spin.beasts[0];
+Spin.sigil=f=>'<svg viewBox="0 0 32 32" aria-hidden="true"><polyline points="'+f.path+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="bevel"/></svg>';
+
+Spin.beastEffects=['Recupera 9 de giro e libera a esquiva.','Ativa a guarda por 3 segundos.','Avança e libera outro impulso.','Salta e libera a esquiva.','Ergue e desequilibra o rival.','Drena até 8 de giro do rival.','Dispara em direção ao adversário.','Repara até 25 de trava e avança.','Salta de lado para mudar a trajetória.','Remove até 18 da trava rival.','Repara até 15 de trava e protege por 1,7 s.','Recupera 7 de giro e acelera rumo ao centro.'];

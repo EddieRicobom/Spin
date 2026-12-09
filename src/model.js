@@ -2,7 +2,7 @@
 (() => {
   const tau = Math.PI*2, cache = new Map();
   function mesh(build) {
-    const key = build.parts.join(',')+build.color;
+    const key = build.parts.join(',')+build.color+':'+Spin.beastOf(build).id;
     if(cache.has(key)) return cache.get(key);
     const faces=[], rims=[], parts=Spin.slots.map((s,i)=>s.options[build.parts[i]]);
     let floor=0;
@@ -40,6 +40,16 @@
       } else {
         const palette=slot===2?[dark,metal,edge,dark]:slot===3?[dark,accent,metal,dark]:[dark,metal,accent,dark];
         shell([[p.radius*.75,0,dark],[p.radius*.94,.012,palette[0]],[p.radius,h*.68,palette[1]],[p.radius*.94,h,palette[2]],[.01,h,palette[3]]],p.shape*2,t=>Math.cos(t*tau*p.shape)>.5?.94:1);
+      }
+      if(slot===0){
+        const beast=Spin.beastOf(build),z=bottom+h+.105;
+        shell([[.28,h+.085,dark],[.26,h+.103,beast.color],[.235,h+.104,dark],[.001,h+.104,dark]],32);
+        for(let i=1;i<beast.points.length;i++){
+          const [a,b]=beast.points.slice(i-1,i+1).map(([x,y])=>[(x-16)*.013,(16-y)*.013]);
+          const dx=b[0]-a[0],dy=b[1]-a[1],scale=.012/(Math.hypot(dx,dy)||1);
+          const vertices=[[a,-1],[b,-1],[b,1],[a,1]].map(([p,k])=>[p[0]-dy*k*scale,p[1]+dx*k*scale,z]);
+          faces.push({vertices,normal:[0,0,1],slot,color:beast.color});
+        }
       }
       floor+=h;
     }

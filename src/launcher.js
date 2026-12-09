@@ -21,5 +21,5 @@ Spin.pull = function(build,elapsed,angle){
   return {mark,perfect:miss===0, power:(.32+.68*accuracy)*launcher.power*cord.force,
     angle:angle+Math.sign(delta)*launcher.spread*(1-accuracy)};
 };
-Spin.presets.forEach((b,i)=>{b.launcher=i;b.cord=i;});
-Spin.copy = b => ({name:b.name,parts:[...b.parts],color:b.color,launcher:b.launcher,cord:b.cord});
+Spin.presets.forEach((b,i)=>{b.beast=[2,4,5][i];b.launcher=i;b.cord=i;});
+Spin.copy = b => ({name:b.name,parts:[...b.parts],beast:Spin.beastOf(b).id,color:b.color,launcher:b.launcher,cord:b.cord});

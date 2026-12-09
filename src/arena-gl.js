@@ -214,7 +214,7 @@
     state.venue={arena,buffer:upload(state.gl,data),count:data.length/10};return state.venue;
   }
   function topMesh(state,build){
-    const key=build.parts.join(',')+build.color;
+    const key=build.parts.join(',')+build.color+':'+Spin.beastOf(build).id;
     if(state.meshes.has(key))return state.meshes.get(key);
     const {faces,height}=Spin.mesh(build),data=[],slots=[];
     for(let slot=0;slot<6;slot++){
