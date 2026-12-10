@@ -310,7 +310,7 @@
     return '<label class="field">'+label+'<select id="'+id+'">'+items.map((o,i)=>'<option value="'+i+'" '+(i===current?'selected':'')+'>'+o.name+'</option>').join('')+'</select></label>';
   }
   function meter(name,id,color){
-    return '<div class="meter"><small><b>'+name+'</b><span id="'+id+'Text"></span></small><span class="track"><i id="'+id+'" style="background:'+color+'"></i></span></div>';
+    return '<div class="meter"><small><b>'+name+'</b><span id="'+id+'Text"></span></small><span class="meter-label">GIRO</span><span class="track"><i id="'+id+'" style="background:'+color+'"></i></span><span class="meter-label">TRAVA</span><span class="track lock-track"><i id="'+id+'Lock"></i></span></div>';
   }
   function resultDetail(b){
     const s=b?.summary||{};
@@ -357,6 +357,10 @@
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" tabindex="-1"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p>'+resultDetail(battle)+'</div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>'+prizeMarkup():'';
     const lobby='<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
     app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout '+(fighting?'battle-active':'')+'"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p><p id="rivalCue" class="rival-cue" role="status" aria-live="polite"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info launch-feedback">'+launchText+'</p>'+controls:end):release?'<p class="info">Spin lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
+    if(fighting){
+      const board=app.querySelector('.board');
+      board.append(app.querySelector('.hud'),app.querySelector('.arena-controls'));
+    }
     if(!battle&&prizes.length)app.insertAdjacentHTML('beforeend',prizeMarkup());
     hud();
     const resultPanel=app.querySelector('.result[tabindex]');
@@ -366,6 +370,7 @@
     if(page!=='arena')return;
     for(const [id,t] of [['pBar',battle?.player],['cBar',battle?.cpu]]){
       $('#'+id).style.width=(t?nr(100*t.spin/t.launchSpin):100)+'%';
+      $('#'+id+'Lock').style.width=(t?nr(t.lock):100)+'%';
       $('#'+id+'Text').textContent=t?Math.round(t.spin)+' giro · '+nr(t.lock)+' trava':'Pronto';
     }
     $('#roundInfo').textContent=battle?'Tempo '+battle.time.toFixed(1)+' / '+Spin.rules.timeLimit+' s  ·  Impactos '+battle.hits:'Seu Spin tem o contorno verde.';

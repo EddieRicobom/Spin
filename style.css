@@ -188,3 +188,26 @@ main:has(.workshop-layout){width:min(1440px,96vw)}
 .arena-controls [data-do=beast]:not(:disabled){box-shadow:inset 0 0 16px #d59a3333,0 0 12px #ffbc5340}
 @media(max-width:760px){.battle-active .hud{box-shadow:none}.battle-active .board{border-radius:10px}.battle-active .panel{box-shadow:none}.battle-active .arena-controls button{font-size:.76rem}}
 @media(prefers-reduced-motion:reduce){.arena-controls button{transition:none}}
+
+/* Combat HUD floats within the arena and leaves the center open. */
+.battle-active .board{isolation:isolate}
+.battle-active .board .hud{position:absolute;z-index:4;top:12px;left:12px;right:12px;margin:0;padding:9px 12px;background:#09121fdd;backdrop-filter:blur(8px);border:1px solid #8595a85c;border-radius:4px;pointer-events:none}
+.battle-active .meter{min-width:0}.battle-active .meter small{font-size:.72rem;gap:6px}.battle-active .meter small b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.meter-label{display:block;font:700 .52rem Consolas,monospace;color:#a8bac9;letter-spacing:.12em;margin-top:3px}.arena-layout .hud .lock-track{height:5px;margin-top:2px}.lock-track i{background:linear-gradient(90deg,#ffab55,#f6e4a2)!important}
+.battle-active .board .arena-controls{position:absolute;z-index:5;bottom:16px;left:16px;right:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0;pointer-events:none}
+.battle-active .arena-controls button{pointer-events:auto;position:relative;min-height:70px;padding:10px 5px;display:flex;flex-direction:column;gap:3px;background:#101929e8;color:#eaf2f6;border:1px solid #7695ac;border-radius:6px;font-size:.76rem;line-height:1.1;text-align:center;box-shadow:0 5px 12px #0008,inset 0 0 16px #8dbaff14}
+.battle-active .arena-controls button:before{font-size:1.38rem;line-height:1;color:#d8f5ff}
+.battle-active .arena-controls [data-do=boost]:before{content:'✦';color:#d2fa65}.battle-active .arena-controls [data-do=guard]:before{content:'⬡';color:#81eeff}.battle-active .arena-controls [data-do=dodge]:before{content:'➤';color:#ccaeff}.battle-active .arena-controls [data-do=beast]:before{content:'✺';color:#ffd280}
+.battle-active .arena-controls [data-do=boost]{border-color:#abc94a}.battle-active .arena-controls [data-do=guard]{border-color:#4a98aa}.battle-active .arena-controls [data-do=dodge]{border-color:#8273ba}.battle-active .arena-controls [data-do=beast]{border-color:#d0a45a}
+.battle-active .arena-controls button:disabled{opacity:.65;filter:saturate(.55)}
+.battle-active>.panel{display:none}
+@media(max-width:760px){
+ .battle-active .board{height:clamp(390px,68vh,700px)}
+ .battle-active .board .hud{top:8px;left:8px;right:8px;padding:7px 8px;gap:8px}
+ .battle-active .meter small{font-size:.6rem;flex-wrap:nowrap}
+ .battle-active .meter-label{font-size:.47rem}
+ .battle-active .board .arena-controls{bottom:8px;left:8px;right:8px;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .battle-active .arena-controls button,.battle-active .arena-controls button:first-child{min-height:62px;grid-column:auto;font-size:.61rem;padding:6px 3px;overflow-wrap:anywhere}
+ .battle-active .arena-controls button:before{font-size:1.15rem}
+ .battle-active .summoning strong{bottom:80px}
+}
+@media(max-width:360px){.battle-active .arena-controls button{font-size:.55rem}.battle-active .meter small span{font-size:.56rem}}
