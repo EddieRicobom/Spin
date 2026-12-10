@@ -117,7 +117,7 @@
     const chase=.055+grip*.018;
     const edge=Math.max(0,dist-.55);
     const recovering=a.knockback>0?.25:1;
-    const inward=2.8*arena.slope*dist+edge*2.7*activity*recovering;
+    const inward=1.65*arena.slope*dist+edge*1.5*activity*recovering;
     const traction=a.grounded?1:.12;
     const fx=((b.x-a.x)*chase-nx*inward-ny*orbitForce)*traction;
     const fy=((b.y-a.y)*chase-ny*inward+nx*orbitForce)*traction;
