@@ -376,14 +376,14 @@
       }
       // Connect recent positions so a dodge visibly bends its trail.
       const actor=i?'cpu':'player';
-      if(battle&&!calm&&!cinema&&(t.dodgeTime>0||t.cooldown>1.85)){
+      if(battle&&!calm&&!cinema&&speed>.14){
         let head=[t.x,t.y,baseZ+.045];
-        for(let k=battle.history.length-1;k>=0&&battle.time-battle.history[k].time<.22;k-=2){
+        for(let k=battle.history.length-1;k>=0&&battle.time-battle.history[k].time<.85;k-=3){
           const past=battle.history[k][actor],tail=[past.x,past.y,past.z+.045];
           const side=unit([tail[1]-head[1],head[0]-tail[0],0]);
-          const width=.022*(1-(battle.time-battle.history[k].time)/.22);
+          const width=(t.dodgeTime>0?.026:.016)*(1-(battle.time-battle.history[k].time)/.85);
           const edge=(p,sign)=>[p[0]+side[0]*width*sign,p[1]+side[1]*width*sign,p[2]];
-          face(graphics,[edge(head,1),edge(head,-1),edge(tail,-1),edge(tail,1)],col,.95);
+          face(graphics,[edge(head,1),edge(head,-1),edge(tail,-1),edge(tail,1)],col,.65);
           head=tail;
         }
       }

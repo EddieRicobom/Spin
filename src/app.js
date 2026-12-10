@@ -170,7 +170,10 @@
       const state=msg.state;
       if(!Number.isFinite(state.time)||!state.player||!state.cpu)return;
       const copy=(to,from)=>{for(const k of ['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown'])if(Number.isFinite(from[k]))to[k]=from[k];};
+      if(state.time<battle.time)return;
       copy(battle.player,state.cpu);copy(battle.cpu,state.player);
+      battle.history.push({time:state.time,player:{x:battle.player.x,y:battle.player.y,z:battle.player.z},cpu:{x:battle.cpu.x,y:battle.cpu.y,z:battle.cpu.z}});
+      while(battle.history.length>1&&state.time-battle.history[0].time>1)battle.history.shift();
       battle.time=state.time;battle.hits=state.hits;battle.beastUsed=state.cpuBeastUsed;battle.cpuBeastUsed=state.beastUsed;
       battle.moves=state.moves?{player:{...state.moves.cpu},cpu:{...state.moves.player}}:battle.moves;
       battle.events=Array.isArray(state.events)?state.events.map(e=>({...e,actor:flipSide(e.actor)})):[];

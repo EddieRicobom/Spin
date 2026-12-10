@@ -13,9 +13,15 @@
     for(let slot=5;slot>=0;slot--) {
       const p=parts[slot], bottom=floor;
       const shell = (layers,n,profile=()=>1) => {
-        const rows=layers.map(([radius,z,mat,twist=0,amp=1])=>Array.from({length:n},(_,i)=>{
+        const rows=layers.map(([radius,z,mat,twist=0,amp=1],layer)=>Array.from({length:n},(_,i)=>{
           const a=tau*i/n, r=radius*(1+(profile(i/n)-1)*amp);
-          return [r*Math.cos(a+twist),r*Math.sin(a+twist),bottom+z];
+          // Raised teeth vary by ring and stay within the part's own height.
+          let raised=z;
+          if(slot===1 && !p.smooth && layer===2){
+            const wave=(Math.cos(a*p.shape)+1)/2;
+            raised=h*(.40+.48*wave);
+          }
+          return [r*Math.cos(a+twist),r*Math.sin(a+twist),bottom+raised];
         }));
         // The widest vertex in each column follows the visible flutes and their twist.
         const rim=rows[0].map((_,i)=>rows.reduce((outer,row)=>
@@ -43,7 +49,10 @@
         shell([[.001,0,dark],[p.radius*.8,.02,metal],[p.radius,h*.7,dark],[.24,h,accent]],p.shape);
       } else {
         const palette=slot===2?[dark,metal,edge,dark]:slot===3?[dark,accent,metal,dark]:[dark,metal,accent,dark];
-        shell([[p.radius*.75,0,dark],[p.radius*.94,.012,palette[0]],[p.radius,h*.68,palette[1]],[p.radius*.94,h,palette[2]],[.01,h,palette[3]]],p.shape*2,t=>Math.cos(t*tau*p.shape)>.5?.94:1);
+        const profile=build.parts[slot]%3;
+        const shoulder=profile===0?.45:profile===1?.72:.88;
+        const upper=profile===0?.74:profile===1?.98:.57;
+        shell([[p.radius*.75,0,dark],[p.radius*.94,.012,palette[0]],[p.radius,h*shoulder,palette[1]],[p.radius*upper,h,palette[2]],[.01,h,palette[3]]],p.shape*2,t=>Math.cos(t*tau*p.shape)>.5?.94:1);
       }
       if(slot===0){
         const beast=Spin.beastOf(build),z=bottom+h+.105;
