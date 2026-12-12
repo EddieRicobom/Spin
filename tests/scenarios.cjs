@@ -73,6 +73,33 @@ assert.equal(Math.round(beforeGuard - cost.player.spin), Spin.costs.guard);
 assert.equal(cost.moves.player.guard, 1);
 assert.equal(Spin.action(cost, 'guard'), false, 'guard cooldown must block a second guard');
 
+// Identical impact setup: only guard duration differs after paying the same cost.
+function guardImpact(active) {
+  const m=Spin.newBattle(Spin.copy(Spin.presets[0]),Spin.copy(Spin.presets[1]),Spin.arenas[0],1,0);
+  m.online=true; m.player.x=-.12; m.cpu.x=.12; m.player.vx=0; m.cpu.vx=-2;
+  assert.equal(Spin.action(m,'guard'),true);
+  if(!active)m.player.guard=0;
+  for(let i=0;i<30&&!m.hits;i++)Spin.step(m,Spin.physicsStep);
+  return m.events.find(e=>e.type==='impact');
+}
+const guardedImpact=guardImpact(true), openImpact=guardImpact(false);
+assert.ok(guardedImpact && openImpact, 'controlled collision must occur');
+assert.equal(guardedImpact.guarded.player,true);
+assert.equal(openImpact.guarded.player,false);
+assert.ok(guardedImpact.damage.player < openImpact.damage.player, 'guard reduces lock damage');
+
+function profileDecision(profile, cooldown=0) {
+  const rival=Spin.copy(Spin.presets[1]);rival.profile=profile;
+  const m=Spin.newBattle(Spin.copy(Spin.presets[0]),rival,Spin.arenas[0],1,0);
+  m.cpu.x=0;m.cpu.y=0;m.cpu.vx=0;m.cpu.vy=0;m.player.x=.4;m.player.y=0;m.player.vx=0;m.player.vy=0;
+  m.cpu.spin=m.cpu.launchSpin*.34;m.cpu.cooldown=cooldown;m.aiTimer=0;
+  Spin.step(m,Spin.physicsStep);
+  return m.events.map(e=>e.type);
+}
+assert.ok(profileDecision('agressivo').includes('telegraph'));
+assert.ok(!profileDecision('defensivo').includes('telegraph'), 'defensive profile saves spin at same state');
+assert.ok(!profileDecision('agressivo',1).includes('telegraph'), 'cooldown blocks telegraph');
+
 const wire = Spin.exportBuild(Spin.presets[0]);
 const imported = Spin.importBuild(wire);
 assert.ok(imported, 'exported build must import');

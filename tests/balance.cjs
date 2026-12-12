@@ -17,17 +17,17 @@ function act(match) {
 
 const angles = [-48, 8, 52];
 const rows = [];
-for (let preset = 0; preset < 3; preset++) for (let rival = 0; rival < 3; rival++) {
+for (const strategy of ['aggressive','observe']) for (let preset = 0; preset < 3; preset++) for (let rival = 0; rival < 3; rival++) {
   for (let arena = 0; arena < 2; arena++) for (const angle of angles) {
     const pull = Spin.pull(Spin.presets[preset], 1.155, angle);
     const match = Spin.newBattle(Spin.copy(Spin.presets[preset]), Spin.copy(Spin.presets[rival]),
       Spin.arenas[arena], pull.power, pull.angle);
     for (let step = 0; step < Math.ceil((Spin.rules.timeLimit + 1) / Spin.physicsStep) && !match.result; step++) {
-      const action = act(match);
+      const action = strategy === 'aggressive' ? act(match) : '';
       if (action) Spin.action(match, action);
       Spin.step(match, Spin.physicsStep);
     }
-    rows.push({winner: match.result?.winner, reason: match.result?.reason, time: match.time});
+    rows.push({strategy, preset, rival, arena, angle, winner: match.result?.winner, reason: match.result?.reason, time: match.time});
   }
 }
 
@@ -39,6 +39,17 @@ for (const row of rows) {
 const times = rows.map(row => row.time).sort((a, b) => a - b);
 const summary = {duels: rows.length, wins, counts, median: +times[Math.floor(times.length / 2)].toFixed(2)};
 console.log(JSON.stringify(summary));
+const groups = new Map();
+for (const row of rows) {
+  const key = [row.strategy,row.preset,row.rival,row.arena].join('/');
+  if (!groups.has(key)) groups.set(key, []);
+  groups.get(key).push(row);
+}
+for (const [key, results] of groups) {
+  const times=results.map(r=>r.time).sort((a,b)=>a-b), outcomes={};
+  for(const r of results) {const outcome=r.winner+': '+r.reason;outcomes[outcome]=(outcomes[outcome]||0)+1;}
+  console.log(JSON.stringify({strategyPresetRivalArena:key, duels:results.length, median:+times[Math.floor(times.length/2)].toFixed(2), outcomes}));
+}
 
 assert.ok(rows.every(row => row.winner), 'every duel must produce a winner or draw');
 assert.ok(rows.every(row => row.time <= Spin.rules.timeLimit + Spin.physicsStep), 'time limit must hold');

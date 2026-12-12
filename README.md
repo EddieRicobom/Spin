@@ -18,6 +18,8 @@ Jogo de duelos de piões em 3D para navegador. Monte um conjunto com seis peças
 
 Na arena, abra **Duelo online**, crie uma sala e compartilhe o código de seis caracteres. A sinalização usa brokers MQTT públicos; a partida segue por um canal de dados WebRTC criptografado. O anfitrião simula o duelo e o visitante envia os comandos. Usem a mesma versão do jogo, em HTTPS ou localhost; sair da arena encerra a sala.
 
+Se a busca ou a conexão falhar, saia da sala e tente novamente. A conexão usa STUN, sem servidor TURN: algumas redes podem impedir o duelo. Não há retomada automática após uma desconexão.
+
 ## Progressão
 
 - **Peças:** cada vitória oferece até três peças ainda bloqueadas. A escolhida entra na coleção daquele navegador.

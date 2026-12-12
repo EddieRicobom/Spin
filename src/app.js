@@ -1,7 +1,13 @@
 (() => {
   const $=s=>document.querySelector(s), app=$('#app'), key='spin.garage.v2', legacyKey='spin.garage.v1';
   const validIndex=(n,list)=>Number.isInteger(n)&&n>=0&&n<list.length;
-  const readJSON=k=>{try{const raw=localStorage.getItem(k);return raw?JSON.parse(raw):null;}catch{return null;}};
+  let storageProblem='', protectedRaw=null;
+  const readJSON=k=>{
+    let raw;
+    try{raw=localStorage.getItem(k);}catch{storageProblem='Armazenamento indisponível. Seu progresso não está sendo salvo.';return null;}
+    if(raw===null)return null;
+    try{const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('invalid');return value;}catch{storageProblem='Save inválido preservado. Exporte o arquivo original ou importe um backup.';protectedRaw=raw;return null;}
+  };
   const slotIndex=id=>Spin.slots.findIndex(slot=>slot.id===id);
   function normalizeBuilds(value){
     if(!Array.isArray(value))return null;
@@ -31,12 +37,15 @@
   }
   function loadSave(){
     const stored=readJSON(key);
-    if(stored&&stored.version===Spin.saveVersion){
+    if(storageProblem)return {};
+    if(stored&&stored.version===Spin.saveVersion&&Array.isArray(stored.builds)){
       return {version:Spin.saveVersion,active:stored.active,wins:stored.wins,total:stored.total,muted:stored.muted,
         builds:normalizeBuilds(stored.builds),unlocked:normalizeUnlocked(stored.unlocked,false),
-        prizes:normalizePrizes(stored.prizes,false)};
+        prizes:normalizePrizes(stored.prizes,false),circuit:stored.circuit};
     }
+    if(stored!==null){storageProblem='Save incompatível preservado. Exporte o arquivo original ou importe um backup.';try{protectedRaw=localStorage.getItem(key);}catch{}return {};}
     const legacy=readJSON(legacyKey);
+    if(storageProblem)return {};
     if(legacy){
       return {version:Spin.saveVersion,active:legacy.active,wins:legacy.wins,total:legacy.total,muted:legacy.muted,
         builds:normalizeBuilds(legacy.builds),unlocked:normalizeUnlocked(legacy.unlocked,true),
@@ -93,30 +102,49 @@
   let total=Number.isSafeInteger(save.total)&&save.total>=wins?save.total:wins;
   const build=()=>builds[active];
   let muted=save.muted===true, release=null;
+  let circuit=save.circuit&&typeof save.circuit.active==='boolean'&&Number.isInteger(save.circuit.stage)&&save.circuit.stage>=0&&save.circuit.stage<=3?{active:save.circuit.active,stage:save.circuit.stage}:{active:false,stage:0};
   Spin.audio.setMuted(muted);
-  function persist(){
+  function saveData(){return {
+    version:Spin.saveVersion,builds:builds.map(Spin.exportBuild),active,wins,total,muted,circuit,
+    unlocked:Object.fromEntries(Spin.slots.map((slot,i)=>[slot.id,unlocked[i].map(index=>slot.options[index]?.id).filter(Boolean)])),
+    prizes:prizes.map(p=>{const part=Spin.slots[p.slot]?.options[p.index];return part?{slot:Spin.slots[p.slot].id,id:part.id}:null;}).filter(Boolean)
+  };}
+  const backupPanel=document.createElement('section');
+  backupPanel.className='panel';backupPanel.setAttribute('aria-label','Backup do progresso');
+  backupPanel.innerHTML='<p role="status"></p><button type="button" data-backup="export">Exportar progresso</button> <button type="button" data-backup="original" hidden>Exportar save original</button> <label>Importar backup <input type="file" accept="application/json,.json" data-backup="import"></label>';
+  app.before(backupPanel);
+  function backupStatus(){backupPanel.querySelector('[role=status]').textContent=storageProblem;backupPanel.querySelector('[data-backup=original]').hidden=protectedRaw===null;}
+  function downloadBackup(data,name){const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  backupPanel.addEventListener('click',e=>{if(e.target.dataset.backup==='export')downloadBackup(JSON.stringify(saveData(),null,2),'spin-backup.json');if(e.target.dataset.backup==='original'&&protectedRaw!==null)downloadBackup(protectedRaw,'spin-save-original.json');});
+  backupPanel.addEventListener('change',async e=>{
+    if(e.target.dataset.backup!=='import'||!e.target.files[0])return;
     try{
-      localStorage.setItem(key,JSON.stringify({
-        version:Spin.saveVersion,
-        builds:builds.map(Spin.exportBuild),
-        active,wins,total,muted,
-        unlocked:Object.fromEntries(Spin.slots.map((slot,i)=>[slot.id,unlocked[i].map(index=>slot.options[index]?.id).filter(Boolean)])),
-        prizes:prizes.map(p=>{
-          const part=Spin.slots[p.slot]?.options[p.index];
-          return part?{slot:Spin.slots[p.slot].id,id:part.id}:null;
-        }).filter(Boolean)
-      }));
-    }catch{}
+      const raw=await e.target.files[0].text(), data=JSON.parse(raw);
+      if(!data||data.version!==Spin.saveVersion||!Array.isArray(data.builds)||data.builds.length!==Spin.presets.length||!data.builds.every(b=>b&&Spin.importBuild(b))||!data.unlocked||typeof data.unlocked!=='object')throw new Error('invalid');
+      localStorage.setItem(key,raw);location.reload();
+    }catch{backupPanel.querySelector('[role=status]').textContent='Não foi possível importar o backup. Verifique o arquivo e o armazenamento.';}
+    e.target.value='';
+  });
+  function persist(){
+    if(!storageProblem)try{localStorage.setItem(key,JSON.stringify(saveData()));}
+    catch{storageProblem='Armazenamento indisponível. Seu progresso não está sendo salvo; exporte um backup.';}
+    backupStatus();
     const record=$('#record');
     if(record){
       record.textContent=wins+' V / '+(total-wins)+' D/E';
       record.title=wins+' vitórias em '+total+' duelos';
     }
   }
+  function recordResult(match){
+    if(!match?.result||match.recorded)return;
+    match.recorded=true;total++;
+    if(match.result.winner==='player'){wins++;if(!prizes.length)makePrizes();if(circuit.active&&circuit.stage<3)circuit.stage++;}
+    persist();
+  }
   let page='',slot=1,exploded=false,rot=.8,pitch=.65,drag=null,previewOption=null,cueOn=false;
   let arenaId=0,rivalId=1,aim=8,battle=null,pullStart=null,launchText='',last=0,acc=0,settingsOpen=false,lobbyOpen=false;
   function rollRival(){
-    const rival=Spin.copy(Spin.presets[rivalId]);
+    const rival=Spin.copy(Spin.presets[circuit.active&&circuit.stage<3?circuit.stage:rivalId]);
     rival.parts=Spin.slots.map(slot=>Math.floor(Math.random()*slot.options.length));
     return rival;
   }
@@ -243,7 +271,7 @@
   }
   function home(){
     releasePreviews();
-    app.innerHTML='<section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu Spin, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
+    app.innerHTML='<section class="panel"><h2>Circuito local</h2><p>'+ (circuit.active?(circuit.stage===3?'Circuito concluído!':'Etapa '+(circuit.stage+1)+' de 3. Ajuste sua montagem entre duelos.'):'Enfrente três rivais em sequência.') +'</p><div class="actions">'+button('circuit-start',circuit.active&&circuit.stage<3?'Continuar circuito':'Iniciar circuito',true)+(circuit.active?button('circuit-stop','Voltar ao duelo livre'):'')+'</div></section><section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu Spin, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
   }
   function drawPartThumbnail(canvas,b,index){
     const ctx=canvas.getContext('2d');
@@ -276,6 +304,7 @@
     else candidate[slot===6?'launcher':'cord']=index;
     return candidate;
   }
+  let touchOption=null, touchChoice=false;
   function compareOption(index){
     if(page!=='oficina')return;
     previewOption=index;
@@ -292,12 +321,25 @@
     const mobileStats=app.querySelector('.mobile-workshop-stats');
     if(mobileStats&&statsHost)mobileStats.innerHTML=statsHost.innerHTML;
     const message=app.querySelector('.comparison-note');
-    if(message)message.textContent=index===null?'Aponte para uma opção para comparar.':'Prévia de '+slots[slot].options[index].name+' · selecione para equipar';
+    if(message){
+      if(index===null)message.textContent='Aponte para uma opção para comparar.';
+      else {
+        const selected=slot<6?base.parts[slot]:slot===6?base.launcher:base.cord;
+        const current=Spin.stats(base), values=Spin.stats(candidate);
+        const changes=labels.map(([key,name])=>({name,delta:nr(values[key])-nr(current[key])})).filter(x=>x.delta);
+        const summary=changes.length?changes.map(x=>x.name+' '+(x.delta>0?'+':'')+x.delta).join(', '):'mesmos atributos do pião';
+        const effects=[['stamina','consumo de giro ao longo da rodada'],['speed','força do impulso'],['attack','dano de trava causado'],['stability','resistência da trava aos impactos']];
+        const effect=effects.find(([key])=>nr(values[key])!==nr(current[key]));
+        const consequence=effect?' Alteração no '+effect[1]+'.':'';
+        message.textContent='Equipada: '+slots[slot].options[selected].name+'. Prévia: '+slots[slot].options[index].name+'. '+summary+'.'+consequence+' Selecione para equipar; no toque, toque novamente.';
+      }
+    }
     const rig=app.querySelector('.workshop-specs .rig');
     if(rig){const replacement=document.createElement('div');replacement.innerHTML=rigCard(candidate);rig.replaceWith(replacement.firstElementChild);}
   }
   function workshop(){
     previewOption=null;
+    touchOption=null;
     releasePreviews();
     const b=build(), options=slots[slot].options, sel=slot<6?b.parts[slot]:slot===6?b.launcher:b.cord;
     const selected=options[sel], part=slot<6;
@@ -348,17 +390,18 @@
     releasePreviews();
     const b=build(),r=rivals(), rig=Spin.rig(b), profile=Spin.profileOf(r), fighting=battle&&!battle.result;
     const opponent=online?'Jogador conectado':r.name+' · '+profile.label;
-    const settings='<details class="launch-settings" '+(settingsOpen?'open':'')+'><summary><span><small>CONFRONTO</small><strong>'+arena().name+' · '+opponent+'</strong></span><span class="settings-edit">Alterar</span></summary><div class="settings-content">'+selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+(online?'':'<p class="note">'+r.name+' · perfil '+profile.label+' · '+Spin.rig(r).launcher.name+' × '+Spin.rig(r).cord.name+'</p>'+selector('Adversário','rival',Spin.presets,rivalId)+'<p class="note">As peças do rival são sorteadas a cada duelo.</p>')+'</div></details>';
-    const setup='<div class="launch-setup">'+
+    const circuitInfo=circuit.active?'<p class="note">'+(circuit.stage===3?'Circuito concluído! Volte ao início para recomeçar.':'Circuito: etapa '+(circuit.stage+1)+' de 3')+'</p>':'';
+    const settings='<details class="launch-settings" '+(settingsOpen?'open':'')+'><summary><span><small>CONFRONTO</small><strong>'+arena().name+' · '+opponent+'</strong></span><span class="settings-edit">Alterar</span></summary><div class="settings-content">'+selector('Estádio','map',Spin.arenas,arenaId)+'<p class="note">'+arena().note+'</p>'+(online||circuit.active?'':'<p class="note">'+r.name+' · perfil '+profile.label+' · '+Spin.rig(r).launcher.name+' × '+Spin.rig(r).cord.name+'</p>'+selector('Adversário','rival',Spin.presets,rivalId)+'<p class="note">As peças do rival são sorteadas a cada duelo.</p>')+'</div></details>';
+    const setup='<div class="launch-setup">'+circuitInfo+
       '<label class="launch-aim" for="aim"><span>Direção de entrada</span><output id="degrees">'+aim+'°</output></label><input id="aim" aria-label="Ângulo de entrada" type="range" min="-55" max="55" value="'+aim+'">'+
       '<div class="aim-labels"><span>ESQUERDA</span><span>CENTRO</span><span>DIREITA</span></div>'+
-      '<div class="launch-meter"><div class="launch-meter-label"><strong>'+(pullStart===null?'Prepare sua puxada':'Escolha o momento de soltar')+'</strong><small>Solte na faixa verde</small></div><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div></div>'+
+      '<div class="launch-meter"><div class="launch-meter-label"><strong>'+(pullStart===null?'Prepare sua puxada':'Escolha o momento de soltar')+'</strong><small id="pull-status" aria-live="polite">Segure e solte, ou clique duas vezes. Solte na faixa verde.</small></div><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div></div>'+
       button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true)+
       '<p class="launch-rig">'+rig.launcher.name+' · '+rig.cord.name+'</p>'+settings+'</div>';
     const controls='<p class="note">O impulso mira o adversário e custa '+Spin.costs.boost+' de giro. A guarda absorve parte do próximo impacto por '+Spin.rules.guard.duration.toFixed(2).replace('.',',')+' s e custa '+Spin.costs.guard+'. A esquiva custa '+Spin.costs.dodge+' de giro e recarrega em '+Spin.rules.dodge.cooldown.toFixed(1).replace('.',',')+' s. Nenhum comando gasta trava: ela só cai com impactos e Feras Bit.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true,'aria-keyshortcuts="Space"')+button('guard','Guarda · G',false,'aria-keyshortcuts="G"')+button('dodge','Esquiva · E',false,'aria-keyshortcuts="E"')+button('beast','Fera · F',false,'aria-keyshortcuts="F"')+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" tabindex="-1"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p>'+resultDetail(battle)+'</div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>'+prizeMarkup():'';
-    const lobby='<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
+    const lobby=circuit.active?'': '<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
     app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout '+(fighting?'battle-active':'')+'"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p><p id="rivalCue" class="rival-cue" role="status" aria-live="polite"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info launch-feedback">'+launchText+'</p>'+controls:end):release?'<p class="info">Spin lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
     if(fighting){
       const board=app.querySelector('.board');
@@ -401,10 +444,10 @@
     }
   }
   function launch(){
-    if(page!=='arena'||battle||release||!arenaReady)return;
+    if(page!=='arena'||battle||release||!arenaReady||(circuit.active&&circuit.stage===3))return;
     if(prizes.length){document.querySelector('.prize-panel')?.scrollIntoView({behavior:'smooth'});return;}
     Spin.audio.unlock();
-    if(pullStart===null){Spin.audio.play('pull');pullStart=performance.now();arenaPage();return;}
+    if(pullStart===null){Spin.audio.play('pull');pullStart=performance.now();arenaPage();app.querySelector('[data-do="pull"]')?.focus({preventScroll:true});return;}
     const p=Spin.pull(build(),(performance.now()-pullStart)/1000,aim);
     if(online){
       if(!online.connected||localReady)return;
@@ -449,18 +492,20 @@
     if(d.do==='sound'){muted=!muted;Spin.audio.setMuted(muted);if(!muted){Spin.audio.unlock();Spin.audio.play('pull');}persist();el.textContent=muted?'Som desligado':'Som ligado';el.setAttribute('aria-pressed',String(!muted));}
     else if(d.build!==undefined){active=+d.build;persist();render();}
     else if(d.slot!==undefined){slot=+d.slot;workshop();$('[data-slot="'+slot+'"]').focus();}
-    else if(d.option!==undefined){const b=build();if(slot<6){if(!unlocked[slot].includes(+d.option))return;b.parts[slot]=+d.option;}else b[slot===6?'launcher':'cord']=+d.option;persist();workshop();$('[data-option="'+d.option+'"]').focus();}
+    else if(d.option!==undefined){if(e.detail!==0&&touchChoice&&touchOption!==+d.option){touchOption=+d.option;compareOption(touchOption);return;}const b=build();if(slot<6){if(!unlocked[slot].includes(+d.option))return;b.parts[slot]=+d.option;}else b[slot===6?'launcher':'cord']=+d.option;persist();workshop();$('[data-option="'+d.option+'"]').focus();}
     else if(d.color!==undefined){build().color=Spin.colors[+d.color];persist();workshop();$('[data-color="'+d.color+'"]').focus();}
     else if(d.do==='explode'){exploded=!exploded;workshop();$('[data-do="explode"]').focus();}
     else if(d.prize!==undefined){
       const prize=prizes[+d.prize];if(!validPrize(prize))return;
       unlocked[prize.slot].push(prize.index);prizes=[];persist();render();
     }
+    else if(d.do==='circuit-start'){if(!circuit.active||circuit.stage===3)circuit={active:true,stage:0};persist();if(location.hash==='#arena')route();else location.hash='#arena';}
+    else if(d.do==='circuit-stop'){circuit.active=false;persist();render();}
     else if(d.do==='online-host')createOnline(true);
     else if(d.do==='online-join')createOnline(false);
     else if(d.do==='online-close'){closeOnline();arenaPage();}
     else if(d.do==='pull')launch();
-    else if(d.do==='retry'){closeOnline();cpuBuild=rollRival();battle=null;pullStart=null;arenaPage();}
+    else if(d.do==='retry'){closeOnline();if(circuit.active&&circuit.stage===3){location.hash='#inicio';return;}cpuBuild=rollRival();battle=null;pullStart=null;arenaPage();}
     else if(d.do==='skip'){battle.cinematic=null;arenaPage();}
     else if(d.do==='beast')summonBeast();
     else if(d.do){if(battleAction(d.do))Spin.audio.play(d.do);hud();}
@@ -479,9 +524,30 @@
       const id=e.target.id;pullStart=null;arenaPage();$('#'+id).focus();
     }
   });
+  let pullGesture=null;
   app.addEventListener('pointerdown',e=>{
+    touchChoice=e.pointerType==='touch'&&!!e.target.closest('[data-option]');
+    if(e.target.closest('[data-do="pull"]') && pullStart===null && e.isPrimary && e.button===0){
+      const started=performance.now(), id=e.pointerId;
+      pullGesture={id,started,active:false,timer:setTimeout(()=>{
+        if(!pullGesture||pullGesture.id!==id||page!=='arena'||pullStart!==null||battle||release||!arenaReady||prizes.length||(circuit.active&&circuit.stage===3))return;
+        pullGesture.active=true;pullStart=started;Spin.audio.unlock();Spin.audio.play('pull');
+        const btn=app.querySelector('[data-do="pull"]');if(btn)btn.textContent='Solte para lançar';
+      },200)};
+      return;
+    }
     if(!e.target.matches('.inspect canvas'))return;
     drag=[e.clientX,e.clientY];e.target.setPointerCapture(e.pointerId);
+  });
+  window.addEventListener('pointerup',e=>{
+    if(!pullGesture||e.pointerId!==pullGesture.id)return;
+    const gesture=pullGesture;pullGesture=null;clearTimeout(gesture.timer);
+    if(gesture.active){e.preventDefault();launch();}
+  });
+  window.addEventListener('pointercancel',e=>{
+    if(!pullGesture||e.pointerId!==pullGesture.id)return;
+    const gesture=pullGesture;pullGesture=null;clearTimeout(gesture.timer);
+    if(gesture.active){pullStart=null;arenaPage();app.querySelector('[data-do="pull"]')?.focus({preventScroll:true});}
   });
   app.addEventListener('pointermove',e=>{
     if(!drag)return;
@@ -535,7 +601,7 @@
         if(online&&online.host&&(now-lastSync>50||battle.result)){online.send({type:'state',state:snapshotOnline(battle)});lastSync=now;}
         if(battle.result){
           Spin.audio.play('finish',battle.result.reason);
-          total++;if(battle.result.winner==='player'){wins++;if(!prizes.length)makePrizes();}persist();
+          recordResult(battle);
           if(!reduced.matches && battle.history?.length>1){
             battle.cinematic={elapsed:0,duration:5.2,result:battle.result};
           }
@@ -544,7 +610,7 @@
         else if(now-hudAt>80){hud();hudAt=now;}
       }
       if(online&&!online.host&&battle&&!battle.result&&now-hudAt>80){hud();hudAt=now;}
-      if(pullStart!==null){const p=Spin.pull(build(),(now-pullStart)/1000,aim);$('#marker').style.left=(100*p.mark)+'%';}
+      if(pullStart!==null){const p=Spin.pull(build(),(now-pullStart)/1000,aim);const marker=$('#marker');if(marker)marker.style.left=(100*p.mark)+'%';const status=$('#pull-status');const message=p.perfect?'Janela ideal: solte agora.':'Fora da janela ideal.';if(status&&status.textContent!==message)status.textContent=message;}
       let view=battle;
       if(arenaReady&&battle?.cinematic){
         const cinema=battle.cinematic;cinema.elapsed+=dt;

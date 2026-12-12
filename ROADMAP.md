@@ -150,3 +150,13 @@ A simulação principal usa 60 passos por segundo e mantém subdivisões adaptat
 **Testes executados.** `npm test` (contato, cenários e matriz de 54 duelos) e `node tests/smoke.cjs` (início, oficina e arena em navegador headless). Na matriz agressiva: 25 vitórias do jogador, 29 do CPU, 9 desmontes, mediana de 45,9 s. No duelo de referência sem comandos, Muralha vence no limite de 75 s com 11 impactos.
 
 **Pendências.** C2 (gesto contínuo de segurar e soltar), D2 (setor de aceleração), D3 (áudio/vibração e movimento reduzido no desmonte), E1/E2 (circuito e coleção como meta) e o endurecimento do online com TURN, reconexão e medição de latência.
+
+## Progresso — 2026-12-12
+
+- **Saves:** conteúdo inválido ou incompatível é preservado; há aviso quando o armazenamento falha e opções de exportação e importação. Os testes simulam corrupção, falhas de leitura e escrita e backup. A interação em navegador e a migração antiga precisam de verificação adicional.
+- **C1 / C2 (parcial):** a oficina apresenta comparação e consequências dos atributos; a puxada aceita gesto contínuo e preserva os dois cliques. Foco, toque real, leitor de tela e cancelamento do gesto em navegador ainda precisam ser verificados.
+- **B2 / B4 / D1 (parcial):** um impacto controlado compara guarda válida e expirada; um cenário compara decisões de perfis e recarga. A matriz cobre 108 duelos com políticas agressiva e de observação, agrupados por montagem, rival e estádio. Ainda faltam comparação equivalente com versão anterior e avaliação humana.
+- **Online:** tempos de espera e falha dos brokers têm tratamento e testes simulados de limpeza. Faltam testes entre dispositivos e redes reais; sem TURN ou retomada automática.
+- **E1 (parcial):** circuito local de três etapas com progresso persistido e registro idempotente por partida. Testes simulam retomada e repetição do registro; o início do circuito e o lançamento por dois cliques foram verificados no navegador. Completar o circuito e verificar interrupções nas diferentes etapas ainda é necessário.
+
+**Validação:** `npm test` cobre contato, cenários, matriz, saves e sinalização online simulada. Os testes de save e online usam ambiente simulado; eles não comprovam o comportamento em navegadores ou dispositivos físicos.

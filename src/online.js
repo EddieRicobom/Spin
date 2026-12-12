@@ -11,7 +11,7 @@
   class Session {
     constructor(onStatus,onMessage){
       this.onStatus=onStatus;this.onMessage=onMessage;this.sockets=[];this.seen=new Set();
-      this.id=crypto.randomUUID();this.seq=0;this.closed=false;this.connected=false;
+      this.id=crypto.randomUUID();this.seq=0;this.closed=false;this.connected=false;this.brokerCount=brokers.length;
     }
     async open(code,host){
       this.host=host;this.code=code;this.topic='spin-arena/v1/room/'+code;
@@ -22,6 +22,8 @@
       if(host)this.attach(this.pc.createDataChannel('spin'));
       else this.pc.ondatachannel=e=>this.attach(e.channel);
       for(const url of brokers)this.connectBroker(url);
+      if(this.closed)return;
+      if(!host)this.searchTimeout=setTimeout(()=>{if(!this.closed&&!this.connected)this.fail('Sala não encontrada ou conexão não concluída. Confira o código, saia da sala e tente novamente.');},30000);
       this.timer=setInterval(()=>{
         if(this.closed||this.connected)return;
         if(!host)this.signal({type:'join'});
@@ -31,7 +33,10 @@
       this.onStatus(host?'Sala '+code+' criada. Aguardando adversário.':'Procurando sala '+code+'…');
     }
     connectBroker(url){
-      const link={ws:new WebSocket(url,'mqtt'),ready:false};this.sockets.push(link);
+      let ws;
+      try{ws=new WebSocket(url,'mqtt');}catch{this.brokerFailed();return;}
+      const link={ws,ready:false,failed:false};this.sockets.push(link);
+      const failed=()=>{if(link.failed)return;link.failed=true;link.ready=false;this.brokerFailed();};
       link.ws.binaryType='arraybuffer';
       link.ws.onopen=()=>link.ws.send(packet(0x10,[...str('MQTT'),4,2,0,30,...str('spin'+this.id.slice(0,18))]));
       link.ws.onmessage=e=>{
@@ -47,8 +52,11 @@
         if(pos>data.length)return;
         try{this.receive(JSON.parse(decoder.decode(data.slice(pos))));}catch{}
       };
-      link.ws.onerror=()=>{};
+      link.ws.onerror=failed;
+      link.ws.onclose=failed;
     }
+    brokerFailed(){if(--this.brokerCount===0&&!this.closed&&!this.connected)this.fail('Serviços de conexão indisponíveis. Saia da sala e tente novamente.');}
+    fail(message){if(this.closed)return;this.close();this.onStatus(message);}
     signal(body){
       const msg=JSON.stringify({sender:this.id,id:this.id+':'+(++this.seq),...body});
       const bytes=packet(0x30,[...str(this.topic),...encoder.encode(msg)]);
@@ -65,7 +73,7 @@
           await this.gather();
           this.offer=this.pc.localDescription.sdp;
           if(!this.closed)this.signal({type:'offer',target:this.peerId,sdp:this.offer});
-          this.wait=setTimeout(()=>{if(!this.connected)this.onStatus('Conexão não concluída. Saia e tente novamente.');},30000);
+          this.wait=setTimeout(()=>{if(!this.connected)this.fail('Conexão não concluída. Saia da sala e tente novamente.');},30000);
         }else if(!this.host&&msg.type==='offer'&&!this.peerId&&typeof msg.sdp==='string'&&msg.sdp.length<30000){
           this.peerId=msg.sender;await this.pc.setRemoteDescription({type:'offer',sdp:msg.sdp});
           await this.pc.setLocalDescription(await this.pc.createAnswer());await this.gather();
@@ -85,12 +93,12 @@
     }
     attach(channel){
       this.channel=channel;
-      channel.onopen=()=>{this.connected=true;clearTimeout(this.wait);this.onStatus('Conectado! Escolham o lançamento.');this.onMessage({type:'connected'});};
+      channel.onopen=()=>{if(this.closed)return;this.connected=true;clearTimeout(this.wait);clearTimeout(this.searchTimeout);this.onStatus('Conectado! Escolham o lançamento.');this.onMessage({type:'connected'});};
       channel.onclose=()=>{this.connected=false;if(!this.closed){this.onStatus('Adversário desconectado.');this.onMessage({type:'disconnected'});}};
       channel.onmessage=e=>{if(typeof e.data!=='string'||e.data.length>100000)return;try{this.onMessage(JSON.parse(e.data));}catch{}};
     }
     send(data){if(this.channel?.readyState==='open')this.channel.send(JSON.stringify(data));}
-    close(){this.closed=true;clearInterval(this.timer);clearInterval(this.ping);clearTimeout(this.wait);this.channel?.close();this.pc?.close();this.sockets.forEach(s=>s.ws.close());}
+    close(){this.closed=true;this.connected=false;clearInterval(this.timer);clearInterval(this.ping);clearTimeout(this.wait);clearTimeout(this.searchTimeout);this.channel?.close();this.pc?.close();this.sockets.forEach(s=>s.ws.close());}
   }
   Spin.OnlineSession=Session;
 })();
