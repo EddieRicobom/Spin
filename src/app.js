@@ -238,7 +238,7 @@
     if(online&&!online.host)battle.beastUsed=true;
     const f=Spin.beastOf(build()),fx=document.createElement('div');
     fx.className='summoning';fx.style.setProperty('--aura',f.color);
-    fx.innerHTML='<div class="spirit">'+Spin.sigil(f)+'</div><strong>'+f.skill+'</strong>';
+    fx.innerHTML='<div class="spirit">'+Spin.sigil(f)+'<span class="beast-art" aria-hidden="true" style="--bx:'+(f.id%4*100/3)+'%;--by:'+Math.floor(f.id/4)*50+'%"></span></div><strong>'+f.skill+'</strong>';
     fx.dataset.element=f.element;
     for(let i=0;i<24;i++){
       const shard=document.createElement('i');
@@ -271,7 +271,8 @@
   }
   function home(){
     releasePreviews();
-    app.innerHTML='<section class="panel"><h2>Circuito local</h2><p>'+ (circuit.active?(circuit.stage===3?'Circuito concluído!':'Etapa '+(circuit.stage+1)+' de 3. Ajuste sua montagem entre duelos.'):'Enfrente três rivais em sequência.') +'</p><div class="actions">'+button('circuit-start',circuit.active&&circuit.stage<3?'Continuar circuito':'Iniciar circuito',true)+(circuit.active?button('circuit-stop','Voltar ao duelo livre'):'')+'</div></section><section class="hero"><div class="lead"><h1>SPIN <span>ARENA</span></h1><p>Monte seu Spin, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div></div><div class="stage"><span class="tag">'+build().name.toUpperCase()+' / '+Spin.stats(build()).mass+' g</span></div></section>'+gallery();
+    const current=build(), beast=Spin.beastOf(current), stats=Spin.stats(current);
+    app.innerHTML='<section class="hero hangar"><div class="lead"><p class="hangar-kicker">SISTEMA DE COMBATE <span>●</span> ATIVO</p><h1>SPIN <span>ARENA</span></h1><p>Monte seu Spin, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div><div class="hangar-meta"><span>FERA BIT <b>'+beast.name+'</b></span><span>MASSA <b>'+stats.mass+' g</b></span></div></div><div class="stage hangar-stage"><div class="hangar-radar" aria-hidden="true"><i></i><i></i><i></i></div><div class="hangar-scan" aria-hidden="true"></div><div class="hangar-stage-head" aria-hidden="true"><span>VISUALIZAÇÃO 3D</span><span>◈ SISTEMA ATIVO</span></div><span class="tag">'+current.name.toUpperCase()+' / '+stats.mass+' g</span></div></section><section class="panel hangar-circuit"><div><p class="hangar-kicker">MISSÃO LOCAL</p><h2>Circuito local</h2><p>'+ (circuit.active?(circuit.stage===3?'Circuito concluído!':'Etapa '+(circuit.stage+1)+' de 3. Ajuste sua montagem entre duelos.'):'Enfrente três rivais em sequência.') +'</p></div><div class="actions">'+button('circuit-start',circuit.active&&circuit.stage<3?'Continuar circuito':'Iniciar circuito',true)+(circuit.active?button('circuit-stop','Voltar ao duelo livre'):'')+'</div></section>'+gallery();
   }
   function drawPartThumbnail(canvas,b,index){
     const ctx=canvas.getContext('2d');
@@ -348,7 +349,7 @@
     const stage=app.querySelector('.workshop-bench .stage');
     stage.insertAdjacentHTML('beforeend','<div class="mobile-workshop-stats stats">'+app.querySelector('.workshop-specs .stats').innerHTML+'</div>');
     const f=Spin.beastOf(b);
-    app.querySelector('.workshop-specs').insertAdjacentHTML('beforeend','<section class="beast-select"><label for="beast">Fera Bit</label><select id="beast">'+Spin.beasts.map(v=>'<option value="'+v.key+'" '+(v.key===f.key?'selected':'')+'>'+v.name+' · '+v.element+'</option>').join('')+'</select><div style="color:'+f.color+'">'+Spin.sigil(f)+'<strong>'+f.skill+'</strong></div><small>'+Spin.beastEffects[f.id]+'</small></section>');
+    app.querySelector('.workshop-specs').insertAdjacentHTML('beforeend','<section class="beast-select"><label for="beast">Fera Bit</label><select id="beast">'+Spin.beasts.map(v=>'<option value="'+v.key+'" '+(v.key===f.key?'selected':'')+'>'+v.name+' · '+v.element+'</option>').join('')+'</select><div style="color:'+f.color+'"><span class="beast-portrait"><span class="beast-art" aria-hidden="true" style="--bx:'+(f.id%4*100/3)+'%;--by:'+Math.floor(f.id/4)*50+'%"></span>'+Spin.sigil(f)+'</span><strong>'+f.skill+'</strong></div><small>'+Spin.beastEffects[f.id]+'</small></section>');
     app.querySelectorAll('[data-thumbnail]').forEach(canvas=>drawPartThumbnail(canvas,b,+canvas.dataset.thumbnail));
   }
   function selector(label,id,items,current){

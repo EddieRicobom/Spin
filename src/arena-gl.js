@@ -466,10 +466,28 @@
       const reduced=calm;
       const t=reduced?.5:elapsed;
       // Project the engraved beast above its own top throughout the invocation.
-      const radius=.14*aura, carrier=caster.z+.30;
+      const radius=.18*aura, carrier=caster.z+.34;
       const project=([x,y])=>[caster.x+(x-16)*radius/16,caster.y,carrier+(16-y)*radius/16];
       for(let k=1;k<beast.points.length;k++){
-        tube(graphics,project(beast.points[k-1]),project(beast.points[k]),.0035*aura,4,beast.color,1);
+        const a=project(beast.points[k-1]), b=project(beast.points[k]);
+        // A broad colored trace and a bright core give the projection depth.
+        tube(graphics,a,b,.006*aura,5,beast.color,1);
+        tube(graphics,[a[0],a[1]-.002,a[2]],[b[0],b[1]-.002,b[2]],.0018*aura,4,'#e8ffff',1);
+      }
+      // A broken holographic frame follows the beast, without obscuring the fight.
+      const frameRadius=.225*aura, rotation=reduced?0:t*.35;
+      for(let i=0;i<24;i++){
+        if(i%6===5)continue;
+        const a=rotation+TAU*i/24,b=rotation+TAU*(i+.72)/24;
+        tube(graphics,[caster.x+Math.cos(a)*frameRadius,caster.y,carrier+Math.sin(a)*frameRadius],
+          [caster.x+Math.cos(b)*frameRadius,caster.y,carrier+Math.sin(b)*frameRadius],.0018*aura,4,beast.color,1);
+      }
+      if(!reduced){
+        for(let i=0;i<8;i++){
+          const a=t*.7+TAU*i/8, r=.20+.025*Math.sin(t*2+i);
+          const x=caster.x+Math.cos(a)*r,z=carrier+Math.sin(a)*r;
+          tube(graphics,[x,caster.y-.004,z],[x,caster.y-.004,z+.012],.0025*aura,4,'#e8ffff',1);
+        }
       }
       floorWave(graphics,arena,caster.x,caster.y,.19+.06*(reduced?0:(t*.65)%1),.008*aura,t*.3,beast.color,24);
       for(let i=0;i<(reduced?8:32);i++){
