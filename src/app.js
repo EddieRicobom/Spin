@@ -110,10 +110,14 @@
     prizes:prizes.map(p=>{const part=Spin.slots[p.slot]?.options[p.index];return part?{slot:Spin.slots[p.slot].id,id:part.id}:null;}).filter(Boolean)
   };}
   const backupPanel=document.createElement('section');
-  backupPanel.className='panel';backupPanel.setAttribute('aria-label','Backup do progresso');
+  backupPanel.className='panel backup';backupPanel.setAttribute('aria-label','Backup do progresso');
   backupPanel.innerHTML='<p role="status"></p><button type="button" data-backup="export">Exportar progresso</button> <button type="button" data-backup="original" hidden>Exportar save original</button> <label>Importar backup <input type="file" accept="application/json,.json" data-backup="import"></label>';
-  app.before(backupPanel);
-  function backupStatus(){backupPanel.querySelector('[role=status]').textContent=storageProblem;backupPanel.querySelector('[data-backup=original]').hidden=protectedRaw===null;}
+  app.after(backupPanel);
+  function backupStatus(){
+    if(storageProblem)app.before(backupPanel);
+    backupPanel.querySelector('[role=status]').textContent=storageProblem;
+    backupPanel.querySelector('[data-backup=original]').hidden=protectedRaw===null;
+  }
   function downloadBackup(data,name){const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   backupPanel.addEventListener('click',e=>{if(e.target.dataset.backup==='export')downloadBackup(JSON.stringify(saveData(),null,2),'spin-backup.json');if(e.target.dataset.backup==='original'&&protectedRaw!==null)downloadBackup(protectedRaw,'spin-save-original.json');});
   backupPanel.addEventListener('change',async e=>{
@@ -272,7 +276,7 @@
   function home(){
     releasePreviews();
     const current=build(), beast=Spin.beastOf(current), stats=Spin.stats(current);
-    app.innerHTML='<section class="hero hangar"><div class="lead"><p class="hangar-kicker">SISTEMA DE COMBATE <span>●</span> ATIVO</p><h1>SPIN <span>ARENA</span></h1><p>Monte seu Spin, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div><div class="hangar-meta"><span>FERA BIT <b>'+beast.name+'</b></span><span>MASSA <b>'+stats.mass+' g</b></span></div></div><div class="stage hangar-stage"><div class="hangar-radar" aria-hidden="true"><i></i><i></i><i></i></div><div class="hangar-scan" aria-hidden="true"></div><div class="hangar-stage-head" aria-hidden="true"><span>VISUALIZAÇÃO 3D</span><span>◈ SISTEMA ATIVO</span></div><span class="tag">'+current.name.toUpperCase()+' / '+stats.mass+' g</span></div></section><section class="panel hangar-circuit"><div><p class="hangar-kicker">MISSÃO LOCAL</p><h2>Circuito local</h2><p>'+ (circuit.active?(circuit.stage===3?'Circuito concluído!':'Etapa '+(circuit.stage+1)+' de 3. Ajuste sua montagem entre duelos.'):'Enfrente três rivais em sequência.') +'</p></div><div class="actions">'+button('circuit-start',circuit.active&&circuit.stage<3?'Continuar circuito':'Iniciar circuito',true)+(circuit.active?button('circuit-stop','Voltar ao duelo livre'):'')+'</div></section>'+gallery();
+    app.innerHTML='<section class="hero hangar"><div class="lead"><p class="hangar-kicker">SISTEMA DE COMBATE <span>●</span> ATIVO</p><h1>SPIN <span>ARENA</span></h1><p>Monte seu Spin, acerte a puxada e dispute o centro da arena.</p><div class="actions"><a class="btn primary" href="#arena">Entrar na arena ↗</a><a class="btn" href="#oficina">Abrir oficina</a></div><div class="hangar-meta"><span>FERA BIT <b>'+beast.name+'</b></span><span>MASSA <b>'+stats.mass+' g</b></span></div></div><div class="stage hangar-stage"><div class="hangar-stage-head" aria-hidden="true"><span>VISUALIZAÇÃO 3D</span><span>◈ SISTEMA ATIVO</span></div><span class="tag">'+current.name.toUpperCase()+' / '+stats.mass+' g</span></div></section><section class="panel hangar-circuit"><div><p class="hangar-kicker">MISSÃO LOCAL</p><h2>Circuito local</h2><p>'+ (circuit.active?(circuit.stage===3?'Circuito concluído!':'Etapa '+(circuit.stage+1)+' de 3. Ajuste sua montagem entre duelos.'):'Enfrente três rivais em sequência.') +'</p></div><div class="actions">'+button('circuit-start',circuit.active&&circuit.stage<3?'Continuar circuito':'Iniciar circuito',true)+(circuit.active?button('circuit-stop','Voltar ao duelo livre'):'')+'</div></section>'+gallery();
   }
   function drawPartThumbnail(canvas,b,index){
     const ctx=canvas.getContext('2d');

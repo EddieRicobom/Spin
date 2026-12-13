@@ -85,6 +85,7 @@
     uniform vec3 spiritLight, spiritTint;
     varying vec3 vColor,vNormal,vEye,vWorld;
     varying float vDepth,vEmission;
+    ${Spin.printGL}
     vec3 flood(vec3 source,vec3 aim,vec3 tint,vec3 n,vec3 view){
       vec3 delta=source-vWorld;
       vec3 L=normalize(delta);
@@ -94,13 +95,14 @@
       return tint*cone*(vColor*diffuse*.61+specular*.65)/(1.+.48*dot(delta,delta));
     }
     void main(){
+      if(vEmission>1.5){gl_FragColor=vec4(vColor,1.);return;}
       vec3 n=normalize(vNormal),v=normalize(vEye);
       if(dot(n,v)<0.0)n=-n;
       vec3 key=normalize(vec3(-0.4,0.45,0.82));
       float sun=max(dot(n,key),0.0);
       float gloss=pow(max(dot(n,normalize(key+v)),0.0),23.0);
       float rim=pow(1.0-max(dot(n,v),0.0),3.0);
-      vec3 lit=vColor*(vec3(.25,.31,.42)+sun*.73)+vec3(.26,.26,.31)*gloss+rim*vec3(.08,.13,.18);
+      vec3 lit=vColor*(vec3(.32,.26,.48)+sun*.73)+vec3(.26,.26,.31)*gloss+rim*vec3(.12,.32,.46);
       // Long stadium light banks form distinct highlights on beveled metal.
       vec3 reflection=reflect(-v,n);
       float bank=pow(max(0.,1.-abs(reflection.z-.57)),15.)*smoothstep(.12,.86,abs(reflection.x));
@@ -111,9 +113,9 @@
       float lambert=max(dot(n,hit/max(hitDist,0.001)),0.0);
       float side=max(dot(n,normalize(vec3(.85,-.33,.28))),0.0);
       lit+=vColor*vec3(.11,.19,.28)*side;
-      lit+=flood(vec3(-1.17,-1.25,.91),vec3(-.4,0.,0.),vec3(.32,.72,1.),n,v);
-      lit+=flood(vec3(1.17,-1.25,.91),vec3(.4,0.,0.),vec3(.98,.58,.43),n,v);
-      lit=mix(lit,vColor*1.22,vEmission);
+      lit+=flood(vec3(-1.17,-1.25,.91),vec3(-.4,0.,0.),vec3(.16,.88,1.),n,v);
+      lit+=flood(vec3(1.17,-1.25,.91),vec3(.4,0.,0.),vec3(1.,.21,.68),n,v);
+      lit=mix(printShade(lit,sun,rim),vColor*1.22,vEmission);
       vec2 sha=vWorld.xy-shadowA.xy, shb=vWorld.xy-shadowB.xy;
       float shade=max((1.-smoothstep(.012,.133,length(sha)))*step(vWorld.z,shadowA.z),
                       (1.-smoothstep(.012,.133,length(shb)))*step(vWorld.z,shadowB.z));
@@ -126,7 +128,7 @@
       float diffuse=max(dot(n,dir),0.);
       float glint=pow(max(dot(n,normalize(v+dir)),0.),20.);
       lit+=spiritTint*(.1+vColor*(.45+.9*diffuse)+.45*glint)/(1.+9.*dist2);
-      gl_FragColor=vec4(mix(lit,vec3(.055,.069,.105),smoothstep(3.1,6.4,vDepth)*.82),1.0);
+      gl_FragColor=vec4(mix(lit,vec3(.087,.066,.18),smoothstep(3.1,6.4,vDepth)*.82),1.0);
     }`;
   function shader(gl,type,source){
     const result=gl.createShader(type);
@@ -148,7 +150,7 @@
     for(const name of ['basis','scale','origin','eye','forward','right','up','lens','hitLight','hitPower','hitColor','spiritLight','spiritTint','shadowA','shadowB'])uniforms[name]=gl.getUniformLocation(program,name);
     for(const name of ['position','normal','color','emission'])attributes[name]=gl.getAttribLocation(program,name);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
-    gl.clearColor(.035,.045,.072,1);
+    gl.clearColor(.054,.041,.12,1);
     return {gl,program,uniforms,attributes,dynamic:gl.createBuffer(),meshes:new Map(),venue:null};
   }
   function upload(gl,data){
@@ -226,7 +228,7 @@
       const bx=side*1.17,by=-1.25;
       tube(data,[bx,by,.18],[bx,by,.91],.023,5,'#71839b');
       box(data,[bx,by,.91],[.52,.09,.13],'#313f56');
-      for(let i=0;i<7;i++)box(data,[bx+(i-3)*.068,by+.052,.91],[.053,.018,.081],side<0?'#8be5ff':'#ffba9d',1);
+      for(let i=0;i<7;i++)box(data,[bx+(i-3)*.068,by+.052,.91],[.053,.018,.081],side<0?'#8be5ff':'#ff81bf',1);
     }
     if(state.venue)state.gl.deleteBuffer(state.venue.buffer);
     state.venue={arena,buffer:upload(state.gl,data),count:data.length/10};return state.venue;
@@ -270,6 +272,58 @@
       state.gl.drawArrays(state.gl.TRIANGLES,start,count);
     });
   }
+  // Draw on a plane parallel to the camera. The contact stays attached to the
+  // 3D scene while the ink keeps its width through the replay zoom.
+  function impactInk(out,hit,phase,force,guarded,right,up){
+    const frame=Math.floor(phase*4), fade=1-phase;
+    const radius=(.07+.095*force)*(.56+.83*Math.sqrt(phase));
+    const point=(angle,r,offset=0)=>{
+      const u=Math.cos(angle)*r+offset,v=Math.sin(angle)*r;
+      return [hit.x,hit.y,hit.z].map((c,i)=>c+right[i]*u+up[i]*v);
+    };
+    const accent=guarded?'#31dfff':'#ff3685', paper=guarded?'#dcffff':'#fff4ba';
+    const count=guarded?6:13, turn=guarded?0:hit.bearing+.09*frame;
+    // Angular hollow shield on guard, irregular double-printed star on hit.
+    const corners=[];
+    for(let j=0;j<count;j++){
+      const a=turn+j*TAU/count;
+      if(!guarded)corners.push([a,radius*(.72+.34*Math.cos(j*7.3+frame))]);
+      corners.push([a+Math.PI/count,radius*(guarded?.86:.32)]);
+    }
+    for(const [color,width,offset] of [['#100b28',.014,0],[accent,.009,-.006],[paper,.005,0]]){
+      const pen=width*fade;
+      for(let j=0;j<corners.length;j++){
+        const [a,r]=corners[j],[b,s]=corners[(j+1)%corners.length];
+        face(out,[point(a,r+pen,offset),point(b,s+pen,offset),
+          point(b,s-pen,offset),point(a,r-pen,offset)],color,2);
+      }
+    }
+    for(let j=0;j<5+Math.round(force*7);j++){
+      const a=turn+j*2.4, r=radius*(1.05+.24*Math.sin(j*4+frame));
+      const end=r+(.04+.13*force)*fade*(1+.35*Math.cos(j));
+      face(out,[point(a-.036*fade,r),point(a+.036*fade,r),point(a,end)],j%3?paper:accent,2);
+    }
+  }
+
+  // Tapered streaks split into small groups at the outside of the spinning rim.
+  function rushInk(out,t,arena,baseZ,speed,clock,strength,col){
+    const dx=t.vx/speed,dy=t.vy/speed,frame=Math.floor(clock*12);
+    const point=(back,side,h)=>{
+      const x=t.x-dx*back-dy*side,y=t.y-dy*back+dx*side;
+      return [x,y,Math.max(baseZ,floorHeight(arena,x,y))+h];
+    };
+    for(const sign of [-1,1]){
+      for(let j=0;j<4;j++){
+        const pulse=.5+.5*Math.sin(frame*1.7+j*4+sign);
+        const start=.01+.09*pulse, side=sign*(.068+j*.018);
+        const length=(.10+.26*strength)*(.5+.55*pulse);
+        const h=.035+.013*(j%3),width=(.002+.005*strength)*(j===1?1.6:1);
+        const tip=point(start+length,side*1.12,h);
+        face(out,[point(start,side-width,h),point(start,side+width,h),tip],j===1?'#fff8ea':col,1);
+      }
+    }
+  }
+
   function render(state,canvas,battle,arena,build,rival,hidePlayer,launch) {
     const {gl,program,uniforms}=state;
     const ratio=Math.min(devicePixelRatio||1,1.65);
@@ -365,25 +419,28 @@
         }
       }
       const speed=Math.hypot(t.vx||0,t.vy||0);
-      if(speed>.26 && !cinema){
-        const length=Math.min(.30,speed*.13),dx=t.vx/speed,dy=t.vy/speed;
-        for(let j=-1;j<=1;j++){
-          const px=t.x-dy*j*.032,py=t.y+dx*j*.032;
-          const a=[px+dy*.008,py-dx*.008,baseZ+.035],b=[px-dy*.008,py+dx*.008,baseZ+.035];
-          const tx=px-dx*length,ty=py-dy*length;
-          face(graphics,[a,b,[tx,ty,floorHeight(arena,tx,ty)+.012]],col,.6);
-        }
-      }
-      // Connect recent positions so a dodge visibly bends its trail.
       const actor=i?'cpu':'player';
-      if(battle&&!calm&&!cinema&&speed>.14){
+      const move=battle?.events.findLast(e=>e.time<=clock&&e.actor===actor&&(e.type==='boost'||e.type==='dodge'));
+      const surge=move?clamp(1-(clock-move.time)/.38,0,1):0;
+      const strength=Math.max(surge,clamp((speed-.45)/1.15,0,1));
+      if(!calm&&strength>.04&&speed>.14&&(!cinema||clock<=battle.time)){
+        rushInk(graphics,t,arena,baseZ,speed,clock,strength,col);
+      }
+      // Follow the recorded path, never future positions during slow motion.
+      if(battle&&!calm&&speed>.14&&(!cinema||clock<=battle.time)){
         let head=[t.x,t.y,baseZ+.045];
-        for(let k=battle.history.length-1;k>=0&&battle.time-battle.history[k].time<.85;k-=3){
+        for(let k=battle.history.length-1;k>=0&&clock-battle.history[k].time<.48;k-=3){
+          if(battle.history[k].time>=clock)continue;
           const past=battle.history[k][actor],tail=[past.x,past.y,past.z+.045];
           const side=unit([tail[1]-head[1],head[0]-tail[0],0]);
-          const width=(t.dodgeTime>0?.026:.016)*(1-(battle.time-battle.history[k].time)/.85);
+          const width=(.012+.024*strength)*(1-(clock-battle.history[k].time)/.48);
           const edge=(p,sign)=>[p[0]+side[0]*width*sign,p[1]+side[1]*width*sign,p[2]];
-          face(graphics,[edge(head,1),edge(head,-1),edge(tail,-1),edge(tail,1)],col,.65);
+          face(graphics,[edge(head,1),edge(head,-1),edge(tail,-1),edge(tail,1)],col,.82);
+          if(strength>.18){
+            const strip=(p,f)=>{const v=edge(p,f);v[2]+=.001;return v;};
+            face(graphics,[strip(head,-.68),strip(head,-.34),strip(tail,-.34),strip(tail,-.68)],'#f1fcff',1);
+            face(graphics,[edge(head,1.2),edge(head,1.55),edge(tail,1.55),edge(tail,1.2)],i?'#ff328c':'#32dfff',1);
+          }
           head=tail;
         }
       }
@@ -438,15 +495,6 @@
       const {x,y,z}=hit;
       if(!calm&&force>.2)floorWave(graphics,arena,x,y,.02+phase*(.1+.21*force),.014*(1-phase),hit.bearing||0,guarded?'#7ff4ff':'#ffba65');
       const count=4+Math.round(force*15),axis=hit.bearing??0;
-      if(!calm&&force>.35){
-        for(let ray=0;ray<8;ray++){
-          const a=axis+ray*TAU/8+phase*.12;
-          const inner=.015+phase*.08,outer=inner+(1-phase)*(.045+force*.07);
-          tube(graphics,[x+Math.cos(a)*inner,y+Math.sin(a)*inner,z],
-            [x+Math.cos(a)*outer,y+Math.sin(a)*outer,z+.012],.002*(1-phase)+.0008,4,
-            guarded?'#d4ffff':'#fff1bf',1);
-        }
-      }
       if(guarded||force>.65){
         const r=.022+phase*(guarded?.15:.24);
         for(let j=0;j<18;j++){
@@ -514,6 +562,16 @@
       pose(state,[0,0,0],1);gl.drawArrays(gl.TRIANGLES,0,graphics.length/10);
     }
     for(const args of topDraws)drawTop(state,...args);
+    if(!calm&&hit&&phase<.96&&(guarded||force>.08)){
+      const ink=[];
+      impactInk(ink,hit,phase,force,guarded,right,up);
+      bind(state,state.dynamic);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(ink),gl.DYNAMIC_DRAW);
+      pose(state,[0,0,0],1);
+      gl.disable(gl.DEPTH_TEST);
+      gl.drawArrays(gl.TRIANGLES,0,ink.length/10);
+      gl.enable(gl.DEPTH_TEST);
+    }
   }
   Spin.drawArenaGL=function(canvas,battle,arena,build,rival,hidePlayer=false,launch=null){
     if(!instances.has(canvas)){

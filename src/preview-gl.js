@@ -25,6 +25,7 @@
     precision mediump float;
     varying vec3 vNormal, vColor, vPoint;
     varying float platform;
+    ${Spin.printGL}
     void main(){
       vec3 n=normalize(vNormal),view=normalize(-vPoint);
       vec3 key=normalize(vec3(-.55,.8,.7));
@@ -34,8 +35,8 @@
       float bevel=pow(max(dot(n,normalize(strip+view)),0.),34.);
       float rim=pow(1.-max(0.,dot(n,view)),3.);
       vec3 lit=vColor*(.43+.61*diffuse+.24*max(dot(n,strip),0.))+
-               (vec3(.92,.94,1.)*spec*.65+vec3(.49,.67,1.)*bevel*.74+vec3(.14,.12,.21)*rim)*(1.-platform);
-      gl_FragColor=vec4(lit,1.);
+               (vec3(.92,.94,1.)*spec*.65+vec3(1.,.29,.73)*bevel*.74+vec3(.12,.48,.65)*rim)*(1.-platform);
+      gl_FragColor=vec4(printShade(lit,diffuse,rim),1.);
     }`;
 
   function shader(gl,type,source) {
@@ -84,7 +85,7 @@
     if(onlySlot!==null)return new Float32Array(data);
     const floor=-mesh.height*.52-.03;
     const rings=[[0,floor,[.16,.17,.24]],[1.05,floor,[.16,.17,.24]],
-      [1.067,floor,[.48,.52,.62]],[1.13,floor,[.22,.24,.34]],[1.16,floor-.035,[.35,.37,.47]],
+      [1.067,floor,[.26,.88,1.]],[1.13,floor,[.22,.24,.34]],[1.16,floor-.035,[.93,.23,.58]],
       [1.16,floor-.10,[.10,.12,.17]]];
     for(let layer=1;layer<rings.length;layer++)for(let i=0;i<72;i++){
       const a=i*Math.PI/36,b=(i+1)*Math.PI/36;
@@ -119,7 +120,7 @@
     }
     gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(uniforms.aspect,w/h);
-    gl.uniform1f(uniforms.distanceToEye,(onlySlot===null?3.55+explosion*5.2:2.8)*Math.max(1,h/w));
+    gl.uniform1f(uniforms.distanceToEye,(onlySlot===null?3.82+explosion*5.2:2.8)*Math.max(1,h/w));
     gl.uniform1f(uniforms.spread,explosion);
     gl.uniform2f(uniforms.orbit,Math.cos(rotation),Math.sin(rotation));
     gl.uniform2f(uniforms.tilt,Math.cos(pitch),Math.sin(pitch));

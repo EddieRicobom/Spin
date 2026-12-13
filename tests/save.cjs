@@ -4,7 +4,7 @@ const source=fs.readFileSync('src/app.js','utf8').split("  let page='',slot=")[0
 function run(initial={}, opts={}){
  const data={...initial}, listeners={}, status={}, original={}, downloads=[];
  const panel={setAttribute(){},querySelector(s){return s==='[role=status]'?status:original},addEventListener(n,f){listeners[n]=f}};
- const sandbox={console, Blob, setTimeout:()=>{}, URL:{createObjectURL:b=>(downloads.push(b),'blob:test'),revokeObjectURL(){}}, location:{reload(){sandbox.reloaded=true}}, localStorage:{getItem:k=>{if(opts.readFail)throw Error();return data[k]??null},setItem:(k,v)=>{if(opts.writeFail)throw Error();data[k]=v}},document:{querySelector:s=>s==='#app'?{before(){}}:null,createElement:s=>s==='section'?panel:{click(){}}}};
+ const sandbox={console, Blob, setTimeout:()=>{}, URL:{createObjectURL:b=>(downloads.push(b),'blob:test'),revokeObjectURL(){}}, location:{reload(){sandbox.reloaded=true}}, localStorage:{getItem:k=>{if(opts.readFail)throw Error();return data[k]??null},setItem:(k,v)=>{if(opts.writeFail)throw Error();data[k]=v}},document:{querySelector:s=>s==='#app'?{before(){},after(){}}:null,createElement:s=>s==='section'?panel:{click(){}}}};
  sandbox.window=sandbox; vm.createContext(sandbox);vm.runInContext(catalog,sandbox);vm.runInContext(launcher,sandbox);sandbox.Spin.audio={setMuted(){}};vm.runInContext(source,sandbox);sandbox.testApi.persist();return {data,listeners,status,original,downloads,sandbox};
 }
 (async()=>{
