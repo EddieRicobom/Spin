@@ -250,7 +250,7 @@
       shard.style.setProperty('--reach',(80+(i%5)*15)+'px');
       fx.append(shard);
     }
-    $('.board').append(fx);Spin.audio.play('boost');hud();
+    $('.board').append(fx);Spin.audio.play('beast');hud();
     setTimeout(()=>fx.remove(),3200);
     return true;
   }
@@ -456,6 +456,8 @@
     const p=Spin.pull(build(),(performance.now()-pullStart)/1000,aim);
     if(online){
       if(!online.connected||localReady)return;
+      Spin.audio.play('release',p.power);
+      if(p.perfect)Spin.audio.play('perfect');
       localReady={build:Spin.copy(build()),power:p.power,angle:p.angle};
       online.send({type:'ready',version:Spin.protocol,build:Spin.exportBuild(localReady.build),power:localReady.power,angle:localReady.angle});
       pullStart=null;onlineStatus='Aguardando o lançamento do adversário…';
@@ -463,6 +465,7 @@
     }
     release={pull:p,start:performance.now(),duration:reduced.matches?140:760};
     Spin.audio.play('release',p.power);
+    if(p.perfect)Spin.audio.play('perfect');
     launchText=(p.perfect?'Puxada perfeita!':'Lançado!')+' Força '+Math.round(p.power*100)+'% · entrada '+Math.round(p.angle)+'°.';
     pullStart=null;acc=0;last=performance.now();arenaPage();
   }
@@ -473,6 +476,7 @@
     closeOnline();
     if(page==='arena')cpuBuild=rollRival();
     battle=null;release=null;pullStart=null;acc=0;drag=null;
+    Spin.audio.sync(null);
     for(const a of document.querySelectorAll('nav a')){if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
     render();window.scrollTo(0,0);
   }
@@ -596,13 +600,8 @@
         release=null;acc=0;arenaPage();
       }
       if(arenaReady&&battle&&!battle.result&&(!online||online.host)){
-        const previousHits=battle.hits;
         acc+=dt;
         while(acc>=Spin.physicsStep&&!battle.result){Spin.step(battle,Spin.physicsStep);acc-=Spin.physicsStep;}
-        if(battle.hits!==previousHits){
-          const impact=battle.events.findLast(event=>event.type==='impact');
-          Spin.audio.play('impact',impact.intensity);
-        }
         if(online&&online.host&&(now-lastSync>50||battle.result)){online.send({type:'state',state:snapshotOnline(battle)});lastSync=now;}
         if(battle.result){
           Spin.audio.play('finish',battle.result.reason);
@@ -638,10 +637,11 @@
           view={...battle,viewTime:target+Math.max(0,cinema.elapsed-2.35)*.32,player:interpolate('player'),cpu:interpolate('cpu')};
         }
       }
+      Spin.audio.sync(battle,view);
       const board=app.querySelector('.board');
       mountCanvas(board,stadiumCanvas);
       const launchPose=release
-        ? {mark:release.pull.mark,releaseProgress:Math.max(0,(now-release.start)/release.duration),angle:release.pull.angle}
+        ? {mark:release.pull.mark,perfect:release.pull.perfect,releaseProgress:Math.max(0,(now-release.start)/release.duration),angle:release.pull.angle}
         : battle ? null : {mark:pullStart===null?0:Spin.pull(build(),(now-pullStart)/1000,aim).mark,releaseProgress:null,angle:aim};
       arenaReady=Spin.drawArenaGL(stadiumCanvas,view,arena(),build(),rivals(),!!launchPose,launchPose);
       graphicsStatus(board,arenaReady);

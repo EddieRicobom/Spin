@@ -82,6 +82,7 @@
     #endif
     uniform vec3 hitLight, hitColor, shadowA, shadowB;
     uniform float hitPower;
+    uniform float clock;
     uniform vec3 spiritLight, spiritTint;
     varying vec3 vColor,vNormal,vEye,vWorld;
     varying float vDepth,vEmission;
@@ -121,13 +122,18 @@
                       (1.-smoothstep(.012,.133,length(shb)))*step(vWorld.z,shadowB.z));
       lit*=1.-.46*shade;
       float specHit=pow(max(0.,dot(n,normalize(v+hit/max(hitDist,.001)))),16.);
-      lit+=hitColor*hitPower*(vColor*(.28+lambert)+.28*lambert+.60*specHit)/(1.+34.*hitDist*hitDist);
+      lit+=hitColor*min(hitPower,1.65)*(vColor*(.28+lambert)+.28*lambert+.60*specHit)/(1.+34.*hitDist*hitDist);
+      if(vEmission>1.05){
+        float chase=fract(vWorld.x*.36+clock*.53+vWorld.z*2.);
+        lit=vColor*(.65+.7*smoothstep(.68,.98,chase))+hitColor*min(hitPower,.85)*.35;
+      }
       vec3 ray=spiritLight-vWorld;
       float dist2=dot(ray,ray);
       vec3 dir=ray*inversesqrt(max(.0001,dist2));
       float diffuse=max(dot(n,dir),0.);
       float glint=pow(max(dot(n,normalize(v+dir)),0.),20.);
-      lit+=spiritTint*(.1+vColor*(.45+.9*diffuse)+.45*glint)/(1.+9.*dist2);
+      vec3 aura=spiritTint*(.1+vColor*(.45+.9*diffuse)+.45*glint)/(1.+9.*dist2);
+      lit+=aura*max(vec3(0.),1.-lit)*.72;
       gl_FragColor=vec4(mix(lit,vec3(.087,.066,.18),smoothstep(3.1,6.4,vDepth)*.82),1.0);
     }`;
   function shader(gl,type,source){
@@ -147,7 +153,7 @@
     gl.deleteShader(vert);gl.deleteShader(frag);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
     const uniforms={}, attributes={};
-    for(const name of ['basis','scale','origin','eye','forward','right','up','lens','hitLight','hitPower','hitColor','spiritLight','spiritTint','shadowA','shadowB'])uniforms[name]=gl.getUniformLocation(program,name);
+    for(const name of ['basis','scale','origin','eye','forward','right','up','lens','hitLight','hitPower','clock','hitColor','spiritLight','spiritTint','shadowA','shadowB'])uniforms[name]=gl.getUniformLocation(program,name);
     for(const name of ['position','normal','color','emission'])attributes[name]=gl.getAttribLocation(program,name);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     gl.clearColor(.054,.041,.12,1);
@@ -216,7 +222,8 @@
     box(data,[0,0,-.33],[8,8,.08],'#131c2d');
     for(let tier=0;tier<4;tier++){
       const r=1.52+tier*.17,z=.03+tier*.105;
-      band(data,r,z-.13,r,z,'#243047',0,58,Math.PI-.17,TAU+.17);
+      band(data,r,z-.13,r,z,'#201c39',0,58,Math.PI-.17,TAU+.17);
+      band(data,r-.004,z-.048,r-.004,z-.023,tier%2?'#ec358e':'#26caed',1.1,58,Math.PI-.17,TAU+.17);
       band(data,r,z,r+.17,z,'#4a536b',0,58,Math.PI-.17,TAU+.17);
       for(let i=0;i<70;i++){
         const a=Math.PI+(i+.5)*Math.PI/70;
@@ -272,36 +279,24 @@
       state.gl.drawArrays(state.gl.TRIANGLES,start,count);
     });
   }
-  // Draw on a plane parallel to the camera. The contact stays attached to the
-  // 3D scene while the ink keeps its width through the replay zoom.
-  function impactInk(out,hit,phase,force,guarded,right,up){
-    const frame=Math.floor(phase*4), fade=1-phase;
-    const radius=(.07+.095*force)*(.56+.83*Math.sqrt(phase));
-    const point=(angle,r,offset=0)=>{
-      const u=Math.cos(angle)*r+offset,v=Math.sin(angle)*r;
-      return [hit.x,hit.y,hit.z].map((c,i)=>c+right[i]*u+up[i]*v);
-    };
-    const accent=guarded?'#31dfff':'#ff3685', paper=guarded?'#dcffff':'#fff4ba';
-    const count=guarded?6:13, turn=guarded?0:hit.bearing+.09*frame;
-    // Angular hollow shield on guard, irregular double-printed star on hit.
-    const corners=[];
-    for(let j=0;j<count;j++){
-      const a=turn+j*TAU/count;
-      if(!guarded)corners.push([a,radius*(.72+.34*Math.cos(j*7.3+frame))]);
-      corners.push([a+Math.PI/count,radius*(guarded?.86:.32)]);
-    }
-    for(const [color,width,offset] of [['#100b28',.014,0],[accent,.009,-.006],[paper,.005,0]]){
-      const pen=width*fade;
-      for(let j=0;j<corners.length;j++){
-        const [a,r]=corners[j],[b,s]=corners[(j+1)%corners.length];
-        face(out,[point(a,r+pen,offset),point(b,s+pen,offset),
-          point(b,s-pen,offset),point(a,r-pen,offset)],color,2);
+  // Open streaks along the tangent of the two contacting rims. Let the tops
+  // occlude the trails and keep their silhouette visible during the replay.
+  function contactStreaks(out,hit,phase,force,guarded,up){
+    const {x,y,z,bearing}=hit;
+    const count=3+Math.round(5*force);
+    const tint=guarded?'#4eeaff':'#ffae49';
+    for(const sign of [-1,1]){
+      for(let i=0;i<count;i++){
+        const offset=Math.sin(i*5.74+sign*2.3);
+        const a=bearing+sign*Math.PI*.5+offset*.47;
+        const travel=(.12+.29*force)*(.8+.32*Math.cos(i*2.3+sign));
+        const start=.016+travel*phase, end=start+(.04+.38*travel)*(1-phase);
+        const rise=.18+.58*Math.sin(i*4.7+sign);
+        const width=(.002+.0035*force)*(1-phase);
+        const point=(d,w)=>[x+d*Math.cos(a)+up[0]*w,y+d*Math.sin(a)+up[1]*w,
+          z+d*rise-.11*phase*phase+up[2]*w];
+        face(out,[point(start,-width),point(start,width),point(end,0)],i%3?tint:'#fffbee',1);
       }
-    }
-    for(let j=0;j<5+Math.round(force*7);j++){
-      const a=turn+j*2.4, r=radius*(1.05+.24*Math.sin(j*4+frame));
-      const end=r+(.04+.13*force)*fade*(1+.35*Math.cos(j));
-      face(out,[point(a-.036*fade,r),point(a+.036*fade,r),point(a,end)],j%3?paper:accent,2);
     }
   }
 
@@ -320,6 +315,59 @@
         const h=.035+.013*(j%3),width=(.002+.005*strength)*(j===1?1.6:1);
         const tip=point(start+length,side*1.12,h);
         face(out,[point(start,side-width,h),point(start,side+width,h),tip],j===1?'#fff8ea':col,1);
+      }
+    }
+  }
+
+  // Short graphic speed lines at the frame edges. Using the camera basis keeps
+  // the center clear in portrait and landscape, without moving the camera.
+  function edgeRush(out,focus,right,up,span,aspect,gain,tint,seed){
+    const at=(x,y)=>focus.map((n,i)=>n+span*(right[i]*x*aspect+up[i]*y));
+    for(let side=0;side<4;side++){
+      for(let j=0;j<6;j++){
+        const v=(j-2.5)*.37+.08*Math.sin(j*7+side+seed);
+        const reach=gain*(.09+.25*Math.abs(Math.sin(j*19+side*4+seed)));
+        const point=(u,t)=>side<2?at(side?-u:u,t):at(t,side===2?u:-u);
+        for(let k=0;k<3;k++){
+          const depth=reach*(k===0?1:k===1?.68:.38);
+          const y=v+k*.029;
+          const width=(k===0?.018:.006)*gain;
+          face(out,[point(1,y-width),point(1,y+width),point(1-depth,y*(1-depth))],
+            k===0?'#15112c':k===1?tint:'#fff5dc',2);
+        }
+      }
+    }
+  }
+
+  // Sparks rebound inward from the actual wall normal, then fall back to the bowl.
+  function railSpray(out,arena,event,age){
+    const {x,y,intensity}=event, base=floorHeight(arena,x,y)+.055;
+    const power=clamp(intensity,.3,1.4);
+    for(let j=0;j<8+power*8;j++){
+      const tangent=Math.sin(j*2.4)*1.22;
+      const inward=.22+.75*Math.abs(Math.cos(j*3.7));
+      const rise=.32+.81*Math.abs(Math.sin(j*1.73));
+      function pos(t){
+        return [x-(x*inward+y*tangent)*t*power,y-(y*inward-x*tangent)*t*power,
+          base+rise*t-3.7*t*t];
+      }
+      const head=pos(age);
+      if(head[2]<floorHeight(arena,head[0],head[1]))continue;
+      tube(out,pos(Math.max(0,age-.048)),head,.004*(1-age/.4),3,j%3?'#ff9f33':'#fffbd3',1);
+    }
+  }
+
+  function spiral(out,center,radius,height,time,tint){
+    for(let arm=0;arm<3;arm++){
+      const angle=arm*TAU/3+time*9;
+      const point=(s,w)=>{
+        const a=angle+s*2.8,r=radius*(1+s*.36)+w;
+        return [center[0]+Math.cos(a)*r,center[1]+Math.sin(a)*r,center[2]+height*s];
+      };
+      for(let n=0;n<12;n++){
+        const s=n/12,t=(n+1)/12;
+        face(out,[point(s,0),point(t,0),point(t,.016*(1-t)),point(s,.016*(1-s))],
+          arm===1?'#efffff':tint,1);
       }
     }
   }
@@ -354,7 +402,7 @@
       ? Math.min(1,elapsed/.25,(9-elapsed)/1.6) : 0;
     const caster=units[summon?.actor==='cpu'?1:0], beast=Spin.beastOf(caster.build);
     const rgb=parseInt(beast.color.slice(1),16);
-    gl.uniform3fv(uniforms.spiritTint,[16,8,0].map(shift=>((rgb>>shift)&255)/255*aura*1.8));
+    gl.uniform3fv(uniforms.spiritTint,[16,8,0].map(shift=>((rgb>>shift)&255)/255*aura*1.28));
     gl.uniform3fv(uniforms.spiritLight,[caster.x,caster.y,(caster.z||0)+.24]);
     const hit=battle?.events.findLast(e=>e.type==='impact'&&e.time<=clock+.00001);
     const age=hit?Math.max(0,clock-hit.time):1;
@@ -364,18 +412,40 @@
     const guarded=hit&&(hit.guarded.player||hit.guarded.cpu);
     gl.uniform3fv(uniforms.hitLight,hit?[hit.x,hit.y,hit.z]:[0,0,0]);
     gl.uniform3fv(uniforms.hitColor,guarded?[.26,.88,1]:[1,.46,.12]);
+    const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     gl.uniform1f(uniforms.hitPower,power);
+    gl.uniform1f(uniforms.clock,calm?0:clock);
     units.forEach((t,i)=>gl.uniform3fv(i?uniforms.shadowB:uniforms.shadowA,[t.x,t.y,floorHeight(arena,t.x,t.y)+.005]));
     const venue=state.venue?.arena===arena?state.venue:makeVenue(state,arena);
     bind(state,venue.buffer);pose(state,[0,0,0],1);gl.drawArrays(gl.TRIANGLES,0,venue.count);
     const graphics=[],topDraws=[];
+    const release=launch?.releaseProgress??0;
+    if(!calm&&release>0&&release<1){
+      const z=floorHeight(arena,-.53,0)+.02;
+      spiral(graphics,[-.53,0,z],.11+.045*release,.28*(1-release),release,
+        launch.perfect?'#ffe05c':'#48dfff');
+    }
+    if(!calm&&battle){
+      if(clock<.38&&!hit){
+        for(const side of [-1,1])floorWave(graphics,arena,side*.53,0,
+          .085+clock*.87,.024*(1-clock/.38),clock,side<0?'#77ffdd':'#ff5092',26);
+      }
+      for(let k=battle.events.length-1;k>=0;k--){
+        const event=battle.events[k],age=clock-event.time;
+        if(age>.38)break;
+        if(event.type==='rail'&&age>=0)railSpray(graphics,arena,event,age);
+      }
+      if(elapsed>=0&&elapsed<1.15){
+        const level=Math.sin(Math.PI*elapsed/1.15);
+        spiral(graphics,[caster.x,caster.y,caster.z+.04],.13+.13*level,.49*level,elapsed,beast.color);
+      }
+    }
     const renderer={arena,
       box:(center,dim,color)=>box(graphics,center,dim,color),
       segment:(a,b,r,color)=>tube(graphics,a,b,r,8,color),
       cylinder:(p,r,height,sides,color)=>tube(graphics,[p[0],p[1],p[2]-height/2],[p[0],p[1],p[2]+height/2],r,sides,color),
       top:(...args)=>topDraws.push(args)
     };
-    const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     units.forEach((t,i)=>{
       if(i===0&&(hidePlayer||launch))return;
       const visualAngle=battle&&!calm?t.angle*1.8:t.angle;
@@ -491,25 +561,7 @@
         }
       });
     }
-    if(hit && phase<1){
-      const {x,y,z}=hit;
-      if(!calm&&force>.2)floorWave(graphics,arena,x,y,.02+phase*(.1+.21*force),.014*(1-phase),hit.bearing||0,guarded?'#7ff4ff':'#ffba65');
-      const count=4+Math.round(force*15),axis=hit.bearing??0;
-      if(guarded||force>.65){
-        const r=.022+phase*(guarded?.15:.24);
-        for(let j=0;j<18;j++){
-          const a=TAU*j/18,b=a+TAU/23;
-          tube(graphics,[x+r*Math.cos(a),y+r*Math.sin(a),z],[x+r*Math.cos(b),y+r*Math.sin(b),z],
-            .001+.003*(1-phase),4,guarded?'#62eaff':'#ffa44c',1);
-        }
-      }
-      for(let j=0;j<count;j++){
-        const a=axis+(j%2?Math.PI:0)+(force+.16)*Math.sin(j*2.399)*2.7;
-        const d=.018+phase*(.09+.23*force)*(.65+.35*Math.abs(Math.cos(j)));
-        const sx=x+Math.cos(a)*d,sy=y+Math.sin(a)*d,sz=Math.max(floorHeight(arena,sx,sy)+.004,z+Math.abs(Math.sin(j*2.1))*d*.8-.07*phase*phase);
-        tube(graphics,[sx,sy,sz],[sx+Math.cos(a)*(.016+.034*force),sy+Math.sin(a)*(.016+.034*force),sz+.02],.0035*(1-phase)+.0015,4,j%2?(guarded?'#8ceeff':'#ffc45a'):'#ffffff',1);
-      }
-    }
+    if(!calm&&hit&&phase<1)contactStreaks(graphics,hit,phase,force,guarded,up);
     if(aura>0){
       const reduced=calm;
       const t=reduced?.5:elapsed;
@@ -562,9 +614,16 @@
       pose(state,[0,0,0],1);gl.drawArrays(gl.TRIANGLES,0,graphics.length/10);
     }
     for(const args of topDraws)drawTop(state,...args);
-    if(!calm&&hit&&phase<.96&&(guarded||force>.08)){
-      const ink=[];
-      impactInk(ink,hit,phase,force,guarded,right,up);
+    const ink=[];
+    if(!calm){
+      const dash=battle?.events.findLast(e=>e.actor==='player'&&e.type==='boost'&&e.time<=clock);
+      const rush=dash?clamp(1-(clock-dash.time)/.32,0,1):0;
+      const strike=force>.55?.62*force*(1-phase)**2:0;
+      const gain=Math.max(strike,rush,.86*Math.sin(Math.PI*clamp(release,0,1)));
+      if(gain>.08)edgeRush(ink,focus,right,up,distance/lens,aspect,gain,
+        guarded&&strike>rush?'#50faff':strike>rush?'#ff5187':'#52ebff',Math.floor(clock*12));
+    }
+    if(ink.length){
       bind(state,state.dynamic);
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(ink),gl.DYNAMIC_DRAW);
       pose(state,[0,0,0],1);

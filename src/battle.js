@@ -107,7 +107,8 @@
     }
     return ok;
   };
-  function move(a,b,arena,dt) {
+  function move(a,b,match,dt) {
+    const arena=match.arena;
     const dist=Math.hypot(a.x,a.y), grip=a.stats.grip;
     const nx=dist>0.001?a.x/dist:0, ny=dist>0.001?a.y/dist:0;
     const activity=Math.min(1,a.spin/35);
@@ -152,6 +153,7 @@
     const r=Math.hypot(a.x,a.y);
     if(r>1-a.radius && !Spin.atGate(Math.atan2(a.y,a.x),arena)){
       const nx=a.x/r,ny=a.y/r, vn=a.vx*nx+a.vy*ny;
+      if(vn>.28)record(match,'rail',{actor:a===match.player?'player':'cpu',x:nx,y:ny,intensity:vn});
       if(vn>0){a.vx-=1.65*vn*nx;a.vy-=1.65*vn*ny;a.spin=Math.max(0,a.spin-vn*.65);}
       a.x=nx*(1-a.radius);a.y=ny*(1-a.radius);
     }
@@ -225,7 +227,7 @@
     const sweep=travel+Math.abs(a.vz-b.vz)+Spin.angularSpeedPerSpin*(a.spin*a.body.bound+b.spin*b.body.bound);
     const steps=near?Math.min(24,Math.max(1,Math.ceil(sweep*dt/.006))):1;
     for(let sub=0;sub<steps;sub++){
-      move(a,b,m.arena,dt/steps);move(b,a,m.arena,dt/steps);
+      move(a,b,m,dt/steps);move(b,a,m,dt/steps);
       const c=Spin.findContact(a,b);
       if(!c)continue;
       const response=Spin.resolveContact(a,b,c);

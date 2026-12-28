@@ -4,6 +4,137 @@
   let muted = false;
   const volume = .28;
 
+  const samples = new Map();
+  const limit = x => Math.max(0,Math.min(1,x));
+  let voices = [], current, liveTime = -1, replayTime, split = false;
+
+  async function loadSound(name) {
+    try {
+      const response = await fetch('art/audio/'+name+'.wav');
+      if (response.ok) samples.set(name,await audio.decodeAudioData(await response.arrayBuffer()));
+    } catch { /* Local files and offline play keep the synthesized effects. */ }
+  }
+
+  function spatial(gain,x) {
+    if (!audio.createStereoPanner) {
+      gain.connect(output);
+      return null;
+    }
+    const pan=audio.createStereoPanner();
+    pan.pan.value=Math.max(-.8,Math.min(.8,x));
+    gain.connect(pan);
+    pan.connect(output);
+    return pan;
+  }
+
+  function sample(name,at,level,rate,x=0) {
+    const buffer=samples.get(name);
+    if (!buffer) return;
+    const source=audio.createBufferSource(), gain=audio.createGain();
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    gain.gain.value=level;
+    source.connect(gain);
+    const pan=spatial(gain,x);
+    source.onended=()=>{source.disconnect();gain.disconnect();pan?.disconnect();};
+    source.start(at);
+  }
+
+  // Two quiet bearing sounds. Pitch follows remaining spin, air noise follows travel.
+  function rotor() {
+    const motor=audio.createOscillator(), air=audio.createBufferSource();
+    const band=audio.createBiquadFilter(), body=audio.createGain(), wind=audio.createGain();
+    const bus=audio.createGain(), pan=spatial(bus,0);
+    motor.type='triangle';
+    air.buffer=noiseBuffer;air.loop=true;
+    band.type='bandpass';band.Q.value=3.8;
+    body.gain.value=wind.gain.value=0;
+    motor.connect(body);body.connect(bus);
+    air.connect(band);band.connect(wind);wind.connect(bus);
+    motor.start();air.start();
+    return {
+      update(t,at,index) {
+        const spin=limit(t.spin/t.launchSpin), speed=limit(Math.hypot(t.vx,t.vy)/1.6);
+        motor.frequency.setTargetAtTime(60+spin*(index?106:123)+speed*27,at,.05);
+        band.frequency.setTargetAtTime(420+spin*880+speed*1650,at,.06);
+        body.gain.setTargetAtTime((.021+.026*speed)*spin,at,.04);
+        wind.gain.setTargetAtTime(.026*spin+.15*speed*speed,at,.04);
+        if(pan)pan.pan.setTargetAtTime(Math.max(-.8,Math.min(.8,t.x)),at,.05);
+      },
+      stop(at) {
+        bus.gain.setTargetAtTime(0,at,.018);
+        motor.stop(at+.1);air.stop(at+.1);
+        air.onended=()=>{bus.disconnect();pan?.disconnect();};
+      }
+    };
+  }
+
+  function stopRotors() {
+    for(const voice of voices)voice.stop(audio.currentTime);
+    voices=[];
+  }
+
+  function collision(e,slow) {
+    const at=audio.currentTime+.005, strength=limit(e.intensity/2);
+    const guarded=e.guarded?.player||e.guarded?.cpu;
+    const rate=(guarded?1.46:1.1-.31*strength)*(slow?.56:1);
+    sample('clash',at,.32+.63*strength,rate,e.x);
+    if(slow){
+      tone(at,.42,105,32,.35);
+      scrape(at,.35,1400,140,.39);
+    }else play('impact',e.intensity);
+    if(guarded){
+      tone(at,.28,1410,1380,.16);
+      tone(at+.012,.21,2120,2080,.08);
+    }
+  }
+
+  // Track simulation and replay separately. Online snapshots resend recent events.
+  function sync(match,view) {
+    if(current!==match){
+      stopRotors();
+      current=match;liveTime=-1;replayTime=undefined;split=false;
+    }
+    if(!audio||!match||muted||document.hidden){
+      stopRotors();
+      if(match){liveTime=match.time;replayTime=view?.viewTime;}
+      return;
+    }
+    const at=audio.currentTime;
+    if(!match.result){
+      if(!voices.length)voices=[rotor(),rotor()];
+      voices[0].update(match.player,at,0);
+      voices[1].update(match.cpu,at,1);
+    }else stopRotors();
+    if(match.time>liveTime){
+      for(let i=match.events.length-1;i>=0;i--){
+        const e=match.events[i];
+        if(e.time<=liveTime||match.time-e.time>.25)break;
+        if(e.time>match.time)continue;
+        if(e.type==='impact')collision(e,false);
+        if(e.type==='rail'){
+          sample('clash',at,.32,.64,e.x);
+          scrape(at,.14,3700,740,.32);
+          tone(at,.11,180,73,.25);
+        }
+        if(e.actor==='cpu'&&['boost','dodge','guard','beast'].includes(e.type))play(e.type);
+      }
+      liveTime=match.time;
+    }
+    if(view?.viewTime!=null){
+      const time=view.viewTime;
+      for(const e of match.events){
+        if(e.type==='impact'&&e.time>(replayTime??time-.04)&&e.time<=time)collision(e,true);
+      }
+      replayTime=time;
+      if(!split&&match.cinematic.elapsed>=2.35&&match.result.reason==='Desmonte'){
+        split=true;
+        for(let i=0;i<6;i++)sample('clash',at+i*.088,.28, .7+i*.14,(i%2?1:-1)*.55);
+      }
+    }
+  }
+
+
   function unlock() {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (muted || !Context) return;
@@ -12,7 +143,12 @@
         audio = new Context();
         output = audio.createGain();
         output.gain.value = volume;
-        output.connect(audio.destination);
+        const compressor=audio.createDynamicsCompressor();
+        compressor.threshold.value=-12;
+        compressor.ratio.value=5;
+        output.connect(compressor);
+        compressor.connect(audio.destination);
+        ['clash','rip','beast'].forEach(loadSound);
         noiseBuffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * .6), audio.sampleRate);
         const samples = noiseBuffer.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
@@ -93,7 +229,17 @@
       case 'pull':
         for (let i = 0; i < 6; i++) scrape(at + i * .026, .034, 890 + 190 * i, 480, .43);
         break;
+      case 'perfect':
+        tone(at,.19,980,1480,.2);
+        tone(at+.055,.26,1960,2220,.12);
+        break;
+      case 'beast':
+        sample('beast',at,.66,1);
+        scrape(at,.42,440,3800,.63);
+        tone(at+.22,.56,130,45,.46);
+        break;
       case 'release':
+        sample('rip',at,1.55,.88+strength*.17,-.44);
         scrape(at, .22, 2600 + strength * 450, 320, .73);
         tone(at, .26, 460 + strength * 100, 94, .32, 'triangle');
         break;
@@ -123,8 +269,10 @@
 
   function setMuted(value) {
     muted = Boolean(value);
+    if(muted)stopRotors();
     if (audio && output) output.gain.setTargetAtTime(muted ? 0 : volume, audio.currentTime, .008);
   }
 
-  Spin.audio = { unlock, play, setMuted };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRotors();});
+  Spin.audio = { unlock, play, setMuted, sync };
 })();

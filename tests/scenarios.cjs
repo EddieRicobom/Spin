@@ -100,6 +100,21 @@ assert.ok(profileDecision('agressivo').includes('telegraph'));
 assert.ok(!profileDecision('defensivo').includes('telegraph'), 'defensive profile saves spin at same state');
 assert.ok(!profileDecision('agressivo',1).includes('telegraph'), 'cooldown blocks telegraph');
 
+// A solid wall creates one localized cue. A gate or a light graze creates none.
+function strikeRail(angle,speed){
+  const m=Spin.newBattle(Spin.presets[0],Spin.presets[1],Spin.arenas[0],1,0);
+  const x=Math.cos(angle),y=Math.sin(angle),r=1-m.player.radius-.001;
+  Object.assign(m.player,{x:r*x,y:r*y,vx:speed*x,vy:speed*y});
+  for(let i=0;i<3;i++)Spin.step(m,Spin.physicsStep);
+  return m.events.filter(e=>e.type==='rail'&&e.actor==='player');
+}
+const venue=Spin.arenas[0], wall=venue.rotation+Math.PI/venue.gates;
+const sparks=strikeRail(wall,1.4);
+assert.equal(sparks.length,1);
+assert.ok(Math.abs(Math.hypot(sparks[0].x,sparks[0].y)-1)<1e-6);
+assert.equal(strikeRail(wall,.18).length,0);
+assert.equal(strikeRail(venue.rotation,1.4).length,0);
+
 const wire = Spin.exportBuild(Spin.presets[0]);
 const imported = Spin.importBuild(wire);
 assert.ok(imported, 'exported build must import');
