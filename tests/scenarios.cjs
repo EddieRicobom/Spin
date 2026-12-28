@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 global.window = global;
-for (const file of ['catalog', 'launcher', 'model', 'contact', 'battle']) require('../src/' + file);
+for (const file of ['catalog', 'launcher', 'model', 'contact', 'battle', 'motion']) require('../src/' + file);
 
 function play({preset = 0, rival = 1, arena = 0, angle = 8, elapsed = 1.155, actions = null} = {}) {
   const pull = Spin.pull(Spin.presets[preset], elapsed, angle);
@@ -114,6 +114,71 @@ assert.equal(sparks.length,1);
 assert.ok(Math.abs(Math.hypot(sparks[0].x,sparks[0].y)-1)<1e-6);
 assert.equal(strikeRail(wall,.18).length,0);
 assert.equal(strikeRail(venue.rotation,1.4).length,0);
+
+// Passive opponents isolate the launch and tip response from AI abilities.
+function openingPath(angle) {
+  const m=Spin.newBattle(Spin.presets[0],Spin.presets[2],Spin.arenas[0],1,angle);
+  m.online=true;
+  let outer=0,center=0;
+  for(let i=0;i<720&&!m.result;i++){
+    Spin.step(m,Spin.physicsStep);
+    if(i>=240&&i<360){
+      outer+=Math.hypot(m.player.x,m.player.y)/120;
+      center+=Math.hypot(m.cpu.x,m.cpu.y)/120;
+    }
+  }
+  return {outer,center,first:m.events.find(e=>e.type==='impact')?.time};
+}
+const banked=openingPath(26);
+assert.ok(banked.outer>.55&&banked.center<.16,'broad tip circles the narrow tip');
+assert.ok(banked.first>6&&banked.first<12,'wide orbit closes without a command');
+assert.ok(openingPath(0).first<1,'a straight launch can still meet head on');
+const remote=Spin.newBattle(Spin.presets[0],Spin.presets[0],Spin.arenas[0],1,26,{angle:26,power:1});
+assert.ok(Math.abs(remote.player.entry-remote.cpu.entry)<1e-9);
+assert.equal(remote.player.orbit,remote.cpu.orbit);
+
+// Isolate precession from collisions by keeping the second top high above the bowl.
+const wobbling=Spin.newBattle(Spin.presets[0],Spin.presets[2],Spin.arenas[0],1,0);
+wobbling.online=true;
+wobbling.player.spin=10;
+wobbling.cpu.z=10;
+wobbling.player.vx=wobbling.player.vy=0;
+wobbling.cpu.vx=wobbling.cpu.vy=0;
+let tilt=0, positive=false,negative=false;
+for(let i=0;i<80;i++){
+  Spin.step(wobbling,Spin.physicsStep);
+  const {leanX,leanY}=wobbling.player;
+  tilt=Math.max(tilt,Math.hypot(leanX,leanY));
+  positive ||= leanX>.1;
+  negative ||= leanX<-.1;
+}
+assert.equal(wobbling.hits,0);
+assert.ok(tilt>.3&&positive&&negative,'the weak top leans to both sides before stopping');
+
+// A nearly spent top should still move visibly in the replay, then stop cleanly.
+const spent=Spin.newBattle(Spin.copy(Spin.presets[0]),Spin.copy(Spin.presets[1]),Spin.arenas[0],1,8);
+spent.player.spin=.32;
+for(let i=0;i<120&&!spent.result;i++)Spin.step(spent,Spin.physicsStep);
+assert.equal(spent.result?.reason,'Fim de giro');
+for(const match of [spent,broken]){
+  const before=JSON.stringify(match.history);
+  const clip=match.cinematic=Spin.startReplay(match);
+  assert.ok(clip.duration<2.1);
+  const loser=match.finalEvent.loser;
+  let previous=-Infinity;
+  for(let i=0;i<=120;i++){
+    clip.elapsed=clip.duration*i/120;
+    const view=Spin.replayView(match);
+    const motion=Spin.visualSpin(view,view[loser],true);
+    assert.ok(Number.isFinite(motion.yaw)&&motion.yaw>=previous);
+    if(i&&clip.elapsed<clip.lead)assert.ok((motion.yaw-previous)*120/clip.duration>50);
+    previous=motion.yaw;
+  }
+  const end=Spin.replayView(match);
+  assert.equal(Spin.visualSpin(end,end[loser],true).strength,0);
+  assert.equal(JSON.stringify(match.history),before);
+  delete match.cinematic;
+}
 
 const wire = Spin.exportBuild(Spin.presets[0]);
 const imported = Spin.importBuild(wire);

@@ -117,7 +117,43 @@
     // The spin meter absorbs only part of the instantaneous shell twist.
     t.spin=Math.max(0,t.spin+twist*.09/Spin.angularSpeedPerSpin);
   }
-  Spin.resolveContact=function(a,b,c){
+  // One lateral impulse per hit, beyond the ordinary friction of sustained
+  // contact. Positive impulse acts on B, with the opposite reaction on A.
+  function rimKick(a,b,c,rel,j,vx,vy){
+    const horizontal=Math.hypot(c.nx,c.ny);
+    if(horizontal<.25)return 0;
+    const tx=-c.ny/horizontal,ty=c.nx/horizontal;
+    const approach=vx*tx+vy*ty;
+    const slip=rel[0]*tx+rel[1]*ty;
+    const surface=slip-approach;
+    if(slip*surface<=0)return 0;
+    const side=Math.sign(surface);
+    const rules=Spin.rules.deflection;
+    const mass=1/(1/a.body.mass+1/b.body.mass);
+    const graze=Math.min(1,Math.abs(approach)/rules.glanceSpeed);
+    const grip=Math.sqrt(friction[c.playerSlot]*friction[c.cpuSlot]);
+    const transfer=horizontal*graze*Math.min(1,Math.abs(surface)/rules.rimSpeed);
+    if(transfer===0)return 0;
+
+    // Redirect some of the energy lost in the normal bounce before spending
+    // spin. Use relative velocities so a shared drift cannot power the kick.
+    const closing=Math.max(0,vx*ty-vy*tx);
+    const rebound=(b.vx-a.vx)*ty-(b.vy-a.vy)*tx;
+    const available=.5*mass*Math.max(0,closing**2-rebound**2)*rules.recovery;
+    const energy=.5*Spin.angularSpeedPerSpin**2*(a.body.axial*a.spin**2+b.body.axial*b.spin**2);
+    if(energy<=0)return 0;
+    const along=side*((b.vx-a.vx)*tx+(b.vy-a.vy)*ty);
+    const limit=Math.sqrt(along*along+2*(available+energy*rules.maxShare)/mass)-along;
+    const delta=Math.min(limit,transfer*rules.maxSpeed,transfer*j*grip*rules.gripScale/mass,
+      Math.abs(slip)*.55)*(a.guard>0||b.guard>0?Spin.rules.guard.factor:1);
+    const impulse=side*mass*delta;
+    const retained=Math.sqrt(1-Math.max(0,mass*delta*(along+.5*delta)-available)/energy);
+    a.spin*=retained;b.spin*=retained;
+    a.vx-=impulse*tx/a.body.mass;a.vy-=impulse*ty/a.body.mass;
+    b.vx+=impulse*tx/b.body.mass;b.vy+=impulse*ty/b.body.mass;
+    return impulse;
+  }
+  Spin.resolveContact=function(a,b,c,allowKick=true){
     const n=[c.nx,c.ny,c.nz],ma=motion(a,c),mb=motion(b,c);
     const rel=ma.velocity.map((x,i)=>x-mb.velocity[i]),speed=dot(rel,n);
     const fraction=b.body.mass/(a.body.mass+b.body.mass);
@@ -131,8 +167,10 @@
     const dir=slip?tangent.map(x=>x/slip):[0,0,0];
     const frictionJ=Math.min(j*Math.sqrt(friction[c.playerSlot]*friction[c.cpuSlot]),slip/(resistance(ma,dir)+resistance(mb,dir)));
     const impulse=n.map((x,i)=>x*j+dir[i]*frictionJ);
+    const vx=a.vx-b.vx,vy=a.vy-b.vy;
     apply(ma,impulse.map(x=>-x));apply(mb,impulse);
     const driveA=Math.max(0,dot(ma.velocity,n))*ma.body.mass,driveB=Math.max(0,-dot(mb.velocity,n))*mb.body.mass;
-    return {speed,slip,impulse:j,drive:driveA/(driveA+driveB)};
+    const kick=allowKick&&speed>.11?rimKick(a,b,c,rel,j,vx,vy):0;
+    return {speed,slip,kick,impulse:j,drive:driveA/(driveA+driveB)};
   };
 })();

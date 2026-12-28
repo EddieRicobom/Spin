@@ -6,7 +6,7 @@
 
   const samples = new Map();
   const limit = x => Math.max(0,Math.min(1,x));
-  let voices = [], current, liveTime = -1, replayTime, split = false;
+  let voices = [], current, liveTime = -1, replayTime, split = false, landed = false;
 
   async function loadSound(name) {
     try {
@@ -54,11 +54,12 @@
     motor.start();air.start();
     return {
       update(t,at,index) {
-        const spin=limit(t.spin/t.launchSpin), speed=limit(Math.hypot(t.vx,t.vy)/1.6);
-        motor.frequency.setTargetAtTime(60+spin*(index?106:123)+speed*27,at,.05);
-        band.frequency.setTargetAtTime(420+spin*880+speed*1650,at,.06);
-        body.gain.setTargetAtTime((.021+.026*speed)*spin,at,.04);
-        wind.gain.setTargetAtTime(.026*spin+.15*speed*speed,at,.04);
+        const spin=Math.sqrt(limit(t.spin/t.launchSpin)), speed=limit(Math.hypot(t.vx,t.vy)/1.6);
+        motor.frequency.setTargetAtTime(126+spin*(index?137:162)+speed*38,at,.05);
+        band.frequency.setTargetAtTime(760+spin*1050+speed*1800,at,.06);
+        body.gain.setTargetAtTime((.017+.023*speed)*(.6+.4*spin),at,.04);
+        const rub=limit((Math.hypot(t.leanX,t.leanY)-.27)*3)*limit(1-t.spin/40);
+        wind.gain.setTargetAtTime(.026*spin+.15*speed*speed+.19*rub,at,.04);
         if(pan)pan.pan.setTargetAtTime(Math.max(-.8,Math.min(.8,t.x)),at,.05);
       },
       stop(at) {
@@ -93,7 +94,7 @@
   function sync(match,view) {
     if(current!==match){
       stopRotors();
-      current=match;liveTime=-1;replayTime=undefined;split=false;
+      current=match;liveTime=-1;replayTime=undefined;split=false;landed=false;
     }
     if(!audio||!match||muted||document.hidden){
       stopRotors();
@@ -101,10 +102,10 @@
       return;
     }
     const at=audio.currentTime;
-    if(!match.result){
+    if(!match.result||(view?.viewTime!=null&&match.cinematic.elapsed<match.cinematic.lead)){
       if(!voices.length)voices=[rotor(),rotor()];
-      voices[0].update(match.player,at,0);
-      voices[1].update(match.cpu,at,1);
+      voices[0].update(view.player,at,0);
+      voices[1].update(view.cpu,at,1);
     }else stopRotors();
     if(match.time>liveTime){
       for(let i=match.events.length-1;i>=0;i--){
@@ -123,11 +124,17 @@
     }
     if(view?.viewTime!=null){
       const time=view.viewTime;
+      const clip=match.cinematic;
+      if(!landed&&match.result.reason==='Fim de giro'&&clip.elapsed>=clip.landing){
+        landed=true;
+        sample('clash',at,.34,.71,match[match.finalEvent.loser]?.x||0);
+        tone(at,.09,146,64,.22);
+      }
       for(const e of match.events){
         if(e.type==='impact'&&e.time>(replayTime??time-.04)&&e.time<=time)collision(e,true);
       }
       replayTime=time;
-      if(!split&&match.cinematic.elapsed>=2.35&&match.result.reason==='Desmonte'){
+      if(!split&&clip.elapsed>=clip.lead&&match.result.reason==='Desmonte'){
         split=true;
         for(let i=0;i<6;i++)sample('clash',at+i*.088,.28, .7+i*.14,(i%2?1:-1)*.55);
       }

@@ -7,6 +7,8 @@
     boost:{cost:Spin.costs.boost,cooldown:2.0,impulse:.58},
     guard:{cost:Spin.costs.guard,duration:.62,cooldown:1.9,factor:.30},
     dodge:{cost:Spin.costs.dodge,cooldown:2.4},
+    deflection:{glanceSpeed:1.05,rimSpeed:2.8,maxSpeed:1.35,recovery:.55,maxShare:.14,gripScale:2.2},
+    bowl:{gravity:5.2,bank:13,shoulder:.64,settling:9,drive:1.85},
     spin:{base:1.35,stamina:.007,speed:.20},
     lock:{base:8.8,attack:.15,mass:.03,stability:.009},
     beast:{ready:3},timeLimit:75
@@ -23,7 +25,8 @@
     const stats=Spin.stats(build);
     const launchSpin=2.4*(74+26*charge);
     return {build,stats,body:Spin.contactBody(build),x,y:0,vx,vy,launchSpin,spin:launchSpin,lock:100,radius:.10*stats.radius,
-      z:0,vz:0,leanX:0,leanY:0,leanVX:0,leanVY:0,grounded:true,angle:0,cooldown:0,guard:0,guardCooldown:0,dodgeCooldown:0,dodgeTime:0,knockback:0,windup:0,orbit:x<0?1:-1};
+      z:0,vz:0,leanX:0,leanY:0,leanVX:0,leanVY:0,grounded:true,angle:0,cooldown:0,guard:0,guardCooldown:0,dodgeCooldown:0,dodgeTime:0,knockback:0,slide:0,windup:0,precession:0,entry:Math.abs(vy)/(Math.hypot(vx,vy)||1),
+      orbit:Math.abs(vy)>.001?Math.sign(x*vy):(x<0?1:-1)};
   }
   function snapshot(m) {
     const copy = t => ({x:t.x,y:t.y,vx:t.vx,vy:t.vy,z:t.z,vz:t.vz,leanX:t.leanX,leanY:t.leanY,spin:t.spin,lock:t.lock,angle:t.angle,guard:t.guard,dodgeTime:t.dodgeTime,radius:t.radius});
@@ -35,11 +38,11 @@
     if(m.events.length>120)m.events.shift();
     return event;
   }
-  Spin.newBattle=function(build,rival,arena,power,angle){
+  Spin.newBattle=function(build,rival,arena,power,angle,remotePull){
     const rad=angle*Math.PI/180, v=.53+power*.52;
     const cord=Spin.cords[rival.cord]||Spin.cords[0];
     const cpuAim=180+(rival.profile==='agressivo'?-7:rival.profile==='defensivo'?5:0);
-    const cpuPull=Spin.pull(rival,.77*cord.duration,cpuAim);
+    const cpuPull=remotePull?{angle:180+remotePull.angle,power:remotePull.power}:Spin.pull(rival,.77*cord.duration,cpuAim);
     const cpuRad=cpuPull.angle*Math.PI/180, cpuV=.53+cpuPull.power*.52;
     const match={arena,player:top(build,-.53,v*Math.cos(rad),v*Math.sin(rad),power),
       cpu:top(rival,.53,cpuV*Math.cos(cpuRad),cpuV*Math.sin(cpuRad),cpuPull.power),time:0,contact:0,hits:0,flash:0,impact:null,result:null,
@@ -107,22 +110,31 @@
     }
     return ok;
   };
-  function move(a,b,match,dt) {
+  function move(a,match,dt) {
     const arena=match.arena;
     const dist=Math.hypot(a.x,a.y), grip=a.stats.grip;
     const nx=dist>0.001?a.x/dist:0, ny=dist>0.001?a.y/dist:0;
+    const bowl=Spin.rules.bowl;
     const activity=Math.min(1,a.spin/35);
-    const orbitSpeed=(.22+grip*.11)*activity;
-    const tangent=a.vx*(-ny)+a.vy*nx;
-    const orbitForce=(orbitSpeed*a.orbit-tangent)*(.60+grip*.09)*activity;
-    const chase=.055+grip*.018;
-    const edge=Math.max(0,dist-.55);
-    const recovering=a.knockback>0?.25:1;
-    const inward=1.65*arena.slope*dist+edge*1.5*activity*recovering;
-    const traction=a.grounded?1:.12;
-    const fx=((b.x-a.x)*chase-nx*inward-ny*orbitForce)*traction;
-    const fy=((b.y-a.y)*chase-ny*inward+nx*orbitForce)*traction;
-    const drag=Math.exp(-(.25+grip*.022)*dt);
+    const energy=Math.min(1,a.spin/a.launchSpin);
+    const flat=(grip-1)/3;
+    const tangent=nx*a.vy-ny*a.vx;
+    // Broad tips drive the outer bank at launch. As the initial traction
+    // fades, the same slope brings the orbit back through the center.
+    const banked=Math.min(1,a.entry*1.8);
+    const opening=banked*Math.max(0,1-match.time/bowl.settling);
+    const drive=bowl.drive*flat*opening*energy;
+    const roll=(.09+.10*flat+drive)*activity;
+    const recovery=(1-a.slide)*(1-Math.min(.92,a.knockback*5));
+    const orbitForce=(roll*a.orbit-tangent)*(1.05+flat)*activity*recovery*Math.min(1,dist*4);
+    const bank=Math.max(0,dist-bowl.shoulder);
+    // The raised rim cannot catch a top heading straight through a gate.
+    const open=bank>0&&Spin.atGate(Math.atan2(a.y,a.x),arena);
+    const inward=bowl.gravity*arena.slope*dist*(.34+.66*recovery)+(open?0:bank*bowl.bank*recovery);
+    const traction=a.grounded?1:0;
+    const fx=(-nx*inward-ny*orbitForce)*traction;
+    const fy=(-ny*inward+nx*orbitForce)*traction;
+    const drag=Math.exp(-(.24+traction*recovery*.68*(1-flat))*dt);
     a.vx=(a.vx+fx*dt)*drag;a.vy=(a.vy+fy*dt)*drag;
     a.x+=a.vx*dt;a.y+=a.vy*dt;
     const support=Spin.floorSupport(a,arena),floor=support.height;
@@ -133,23 +145,29 @@
       a.z=floor;
       a.vz=0;
       a.grounded=true;
-      if(support.scrape)a.spin=Math.max(0,a.spin-.9*dt);
+      if(support.scrape)a.spin=Math.max(0,a.spin-(.9+6*Math.hypot(a.leanX,a.leanY))*dt);
       if(down<-.25){a.leanVX+=a.vx*.35;a.leanVY+=a.vy*.35;}
     }else a.grounded=false;
-    const wobble=Math.max(0,1-a.spin/35);
-    const targetX=Math.sin(a.angle*.33)*wobble*.32;
-    const targetY=Math.cos(a.angle*.33)*wobble*.32;
-    a.leanVX+=(targetX-a.leanX)*14*dt;
-    a.leanVY+=(targetY-a.leanY)*14*dt;
-    const damping=Math.exp(-3.8*dt);
+    // The axis sweeps a widening cone as the top loses balance. Its phase
+    // is independent of the fast rotation of the shell.
+    const wobble=Math.max(0,1-a.spin/40);
+    a.precession+=(2.4+3.4*wobble)*dt;
+    const cone=wobble*wobble*Math.min(.70,43/a.stats.stability);
+    const targetX=Math.sin(a.precession)*cone;
+    const targetY=Math.cos(a.precession)*cone;
+    const stiffness=14+42*wobble;
+    a.leanVX+=(targetX-a.leanX)*stiffness*dt;
+    a.leanVY+=(targetY-a.leanY)*stiffness*dt;
+    const damping=Math.exp(-(3.8+3.2*wobble)*dt);
     a.leanVX*=damping;a.leanVY*=damping;
     a.leanX=Math.max(-.7,Math.min(.7,a.leanX+a.leanVX*dt));
     a.leanY=Math.max(-.7,Math.min(.7,a.leanY+a.leanVY*dt));
-    a.spin=Math.max(0,a.spin-(Spin.rules.spin.base-a.stats.stamina*Spin.rules.spin.stamina+Math.hypot(a.vx,a.vy)*Spin.rules.spin.speed)*dt);
+    a.spin=Math.max(0,a.spin-(drive*traction+Spin.rules.spin.base-a.stats.stamina*Spin.rules.spin.stamina+Math.hypot(a.vx,a.vy)*Spin.rules.spin.speed)*dt);
     a.angle+=a.spin*Spin.angularSpeedPerSpin*dt;
     a.cooldown=Math.max(0,a.cooldown-dt);a.guard=Math.max(0,a.guard-dt);a.guardCooldown=Math.max(0,a.guardCooldown-dt);
     a.dodgeTime=Math.max(0,a.dodgeTime-dt);a.dodgeCooldown=Math.max(0,a.dodgeCooldown-dt);
     a.knockback=Math.max(0,a.knockback-dt);
+    a.slide=Math.max(0,a.slide-dt*2);
     const r=Math.hypot(a.x,a.y);
     if(r>1-a.radius && !Spin.atGate(Math.atan2(a.y,a.x),arena)){
       const nx=a.x/r,ny=a.y/r, vn=a.vx*nx+a.vy*ny;
@@ -227,27 +245,34 @@
     const sweep=travel+Math.abs(a.vz-b.vz)+Spin.angularSpeedPerSpin*(a.spin*a.body.bound+b.spin*b.body.bound);
     const steps=near?Math.min(24,Math.max(1,Math.ceil(sweep*dt/.006))):1;
     for(let sub=0;sub<steps;sub++){
-      move(a,b,m,dt/steps);move(b,a,m,dt/steps);
+      move(a,m,dt/steps);move(b,m,dt/steps);
       const c=Spin.findContact(a,b);
       if(!c)continue;
-      const response=Spin.resolveContact(a,b,c);
+      const priorA=a.spin,priorB=b.spin;
+      const response=Spin.resolveContact(a,b,c,m.contact<=0);
       for(const t of [a,b]){
         const floor=Spin.floorSupport(t,m.arena).height;
         if(t.z<floor){t.z=floor;t.vz=Math.max(0,t.vz);}
         t.grounded=t.z<=floor+.00001 && t.vz<=0;
       }
       if(!response)continue;
-      const {speed,drive,slip,impulse}=response;
-      if(speed>.35){a.knockback=.45;b.knockback=.45;}
+      const {speed,drive,slip,impulse,kick}=response;
+      if(speed>.35){
+        const flight=Math.min(.88,.32+.18*speed);
+        a.knockback=flight;b.knockback=flight;
+      }
       if(m.contact>0||speed<=.11)continue;
-      const guarded={player:a.guard>0,cpu:b.guard>0},before={player:a.lock,cpu:b.lock},spinBefore={player:a.spin,cpu:b.spin};
+      const guarded={player:a.guard>0,cpu:b.guard>0},before={player:a.lock,cpu:b.lock};
+      if(kick){
+        for(const t of [a,b])t.slide=Math.min(1,Math.abs(kick)/t.body.mass*2);
+      }
       hit(a,b,speed,1-drive);hit(b,a,speed,drive);
       m.hits++;m.contact=.16;m.flash=.23;
       m.impact={x:c.x,y:c.y,z:c.z};
       record(m,'impact',{...m.impact,intensity:speed,bearing:Math.atan2(c.ny,c.nx),guarded,
-        normal:[c.nx,c.ny,c.nz],playerSlot:c.playerSlot,cpuSlot:c.cpuSlot,slip,impulse,
+        normal:[c.nx,c.ny,c.nz],playerSlot:c.playerSlot,cpuSlot:c.cpuSlot,slip,impulse,kick,
         damage:{player:before.player-a.lock,cpu:before.cpu-b.lock},
-        spinDamage:{player:spinBefore.player-a.spin,cpu:spinBefore.cpu-b.spin}});
+        spinDamage:{player:Math.max(0,priorA-a.spin),cpu:Math.max(0,priorB-b.spin)}});
     }
     let la=loss(a),lb=loss(b);
     if(la||lb)finish(m,la&&lb?'Queda simultânea':la||lb,la&&lb?'draw':la?'cpu':'player');

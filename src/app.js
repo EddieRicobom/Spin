@@ -170,10 +170,8 @@
   }
   function startOnline(){
     if(!online?.host||!localReady||!remoteReady||battle)return;
-    const m=Spin.newBattle(localReady.build,remoteReady.build,arena(),localReady.power,localReady.angle);
-    const rad=remoteReady.angle*Math.PI/180,v=.53+remoteReady.power*.52;
-    m.cpu.vx=-v*Math.cos(rad);m.cpu.vy=-v*Math.sin(rad);
-    m.cpu.spin=2.4*(74+26*remoteReady.power);m.cpu.launchSpin=m.cpu.spin;m.online=true;
+    const m=Spin.newBattle(localReady.build,remoteReady.build,arena(),localReady.power,localReady.angle,remoteReady);
+    m.online=true;
     battle=m;acc=0;last=performance.now();
     online.send({type:'start',version:Spin.protocol,host:Spin.exportBuild(localReady.build),guest:Spin.exportBuild(remoteReady.build),arena:arenaId});
     arenaPage();
@@ -405,7 +403,7 @@
       '<p class="launch-rig">'+rig.launcher.name+' · '+rig.cord.name+'</p>'+settings+'</div>';
     const controls='<p class="note">O impulso mira o adversário e custa '+Spin.costs.boost+' de giro. A guarda absorve parte do próximo impacto por '+Spin.rules.guard.duration.toFixed(2).replace('.',',')+' s e custa '+Spin.costs.guard+'. A esquiva custa '+Spin.costs.dodge+' de giro e recarrega em '+Spin.rules.dodge.cooldown.toFixed(1).replace('.',',')+' s. Nenhum comando gasta trava: ela só cai com impactos e Feras Bit.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true,'aria-keyshortcuts="Space"')+button('guard','Guarda · G',false,'aria-keyshortcuts="G"')+button('dodge','Esquiva · E',false,'aria-keyshortcuts="E"')+button('beast','Fera · F',false,'aria-keyshortcuts="F"')+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
-    const end=battle?.cinematic?'<div class="result" role="status"><strong>Impacto final</strong><p>Revendo a jogada em câmera lenta</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" tabindex="-1"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p>'+resultDetail(battle)+'</div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>'+prizeMarkup():'';
+    const end=battle?.cinematic?'<div class="result" role="status"><strong>Jogada final</strong><p>Replay</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" tabindex="-1"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p>'+resultDetail(battle)+'</div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>'+prizeMarkup():'';
     const lobby=circuit.active?'': '<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
     app.innerHTML='<div class="titlebar"><div><h1>Arena</h1><p class="sub">'+arena().name+' / '+b.name+' × '+r.name+'</p></div><button data-do="sound" aria-pressed="'+(!muted)+'">'+(muted?'Som desligado':'Som ligado')+'</button></div><div class="split arena-layout '+(fighting?'battle-active':'')+'"><section><div class="hud">'+meter(b.name,'pBar','#d2fa65')+meter(r.name,'cBar','#ff8d78')+'</div><div class="board"></div><p id="roundInfo" class="readout info" aria-live="off"></p><p id="rivalCue" class="rival-cue" role="status" aria-live="polite"></p></section><section class="panel"><h2>'+(battle?(result?'Resultado':'Em combate'):'Lançamento')+'</h2>'+(battle?(fighting?'<p class="info launch-feedback">'+launchText+'</p>'+controls:end):release?'<p class="info">Spin lançado!</p>':online?(online.connected?(localReady?'<p>Aguardando o lançamento do adversário…</p>':setup):''):setup)+(!battle?lobby:'')+'</section></div>';
     if(fighting){
@@ -607,7 +605,7 @@
           Spin.audio.play('finish',battle.result.reason);
           recordResult(battle);
           if(!reduced.matches && battle.history?.length>1){
-            battle.cinematic={elapsed:0,duration:5.2,result:battle.result};
+            battle.cinematic=Spin.startReplay(battle);
           }
           arenaPage();
         }
@@ -619,23 +617,7 @@
       if(arenaReady&&battle?.cinematic){
         const cinema=battle.cinematic;cinema.elapsed+=dt;
         if(cinema.elapsed>=cinema.duration){battle.cinematic=null;arenaPage();}
-        else {
-          const history=battle.history;
-          const first=history.find(frame=>frame.time>=history[history.length-1].time-.6)||history[0];
-          const finish=history[history.length-1];
-          const progress=Math.min(1,cinema.elapsed/2.35);
-          const target=first.time+(finish.time-first.time)*progress;
-          let index=0;while(index<history.length-2 && history[index+1].time<target)index++;
-          const a=history[index],b=history[index+1]||a;
-          const blend=Math.max(0,Math.min(1,(target-a.time)/(b.time-a.time||1)));
-          const interpolate=name=>{
-            const top={...battle[name]};
-            for(const key of ['x','y','vx','vy','spin','lock','angle','guard','dodgeTime','radius','z','leanX','leanY'])
-              top[key]=a[name][key]+(b[name][key]-a[name][key])*blend;
-            return top;
-          };
-          view={...battle,viewTime:target+Math.max(0,cinema.elapsed-2.35)*.32,player:interpolate('player'),cpu:interpolate('cpu')};
-        }
+        else view=Spin.replayView(battle);
       }
       Spin.audio.sync(battle,view);
       const board=app.querySelector('.board');

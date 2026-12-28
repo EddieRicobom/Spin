@@ -271,7 +271,7 @@
       const t=clamp((burst-slot*.023)/(1-slot*.023),0,1);
       const a=slot*2.399, reach=(1.55+slot*.34)*(1-(1-t)**2)*size;
       const x=center[0]+Math.cos(a)*reach,y=center[1]+Math.sin(a)*reach;
-      const spin=rotation(yaw+t*(3+slot),ax*(1-t)+Math.sin(Math.PI*t)*(slot%2?2.1:-2.6),ay*(1-t));
+      const spin=rotation(yaw+(1-(1-t)**2)*(10+slot*1.7),ax*(1-t)+Math.sin(Math.PI*t)*(slot%2?2.1:-2.6),ay*(1-t));
       const landing=floorHeight(state.venue.arena,x,y)+thickness*size*.5+.002;
       const z=mix(center[2]+size*pivot,landing,t)+size*(3.1-slot*.22)*4*t*(1-t);
       const pos=[x-spin[6]*size*pivot,y-spin[7]*size*pivot,z-spin[8]*size*pivot];
@@ -372,6 +372,30 @@
     }
   }
 
+  // Unequal, tapered arcs avoid the strobing of evenly spaced spokes. Tilt the
+  // entire wake with the shaft so a wobbling top still reads as spinning.
+  function spinWake(out,center,top,motion,col){
+    const {strength,phase}=motion;
+    const R=rotation(phase,top.leanX,top.leanY);
+    for(let j=0;j<4;j++){
+      const start=[0,1.78,3.03,5.24][j], radius=top.radius*(1.04+j*.051);
+      const length=[2.1,1.16,1.74,.87][j]*strength;
+      const z=[.016,-.006,.012,.002][j];
+      function point(u,w){
+        const a=start-u*length;
+        const r=radius+w*(1-u)*strength;
+        const x=r*Math.cos(a),y=r*Math.sin(a);
+        return center.map((v,i)=>v+R[i]*x+R[i+3]*y+R[i+6]*z);
+      }
+      let inner=point(0,0),outer=point(0,.009);
+      for(let n=1;n<=12;n++){
+        const a=point(n/12,0),b=point(n/12,.009);
+        face(out,[inner,outer,b,a],j===1||n<3?'#efffff':col,1);
+        inner=a;outer=b;
+      }
+    }
+  }
+
   function render(state,canvas,battle,arena,build,rival,hidePlayer,launch) {
     const {gl,program,uniforms}=state;
     const ratio=Math.min(devicePixelRatio||1,1.65);
@@ -381,8 +405,8 @@
     gl.viewport(0,0,w,h);gl.useProgram(program);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const units=battle?[battle.player,battle.cpu]:[{x:-.53,y:0,build,angle:.6},{x:.53,y:0,build:rival,angle:1.3}];
     const cinema=battle?.cinematic, defeated=cinema?.result.winner==='player'?1:0;
-    const burst=cinema?clamp((cinema.elapsed-2.35)/2.3,0,1):0;
-    const blend=cinema?clamp(cinema.elapsed*2.1,0,1):0;
+    const burst=cinema?clamp((cinema.elapsed-cinema.lead)/cinema.tail,0,1):0;
+    const blend=cinema?clamp(cinema.elapsed*3.4,0,1):0;
     const cut=blend*blend*(3-2*blend);
     const target=units[defeated], burstHeight=target.lock<=0 ? .12*Math.sin(Math.PI*burst):0, mid=[(units[0].x+units[1].x)*.48,(units[0].y+units[1].y)*.48];
     const focus=[mix(mid[0],target.x,cut),mix(mid[1],target.y,cut),mix(.09,(target.z||0)+.085+burstHeight,cut)];
@@ -448,7 +472,8 @@
     };
     units.forEach((t,i)=>{
       if(i===0&&(hidePlayer||launch))return;
-      const visualAngle=battle&&!calm?t.angle*1.8:t.angle;
+      const eliminated=battle?.result && (battle.finalEvent.loser==='both'||battle.finalEvent.loser===(i?'cpu':'player'));
+      const motion=battle&&!calm?Spin.visualSpin(battle,t,eliminated):{yaw:t.angle,strength:0};
       const foot=floorHeight(arena,t.x,t.y), size=.10;
       const baseZ=t.z??foot, center=[t.x,t.y,baseZ+topMesh(state,t.build).height*size*.5];
       const col=t.dodgeTime>0?'#c7a1ff':i?'#ff846b':'#d0fc63';
@@ -475,24 +500,13 @@
             [t.x+radius*Math.cos(a),t.y+radius*Math.sin(a),height+.025],.002,4,'#a8faff',1);
         }
       }
-      // Short rotating arcs reveal the direction and remaining energy of the spin.
-      if(battle && t.spin>3 && !cinema){
-        const radius=(t.radius||.10)*1.08, z=baseZ+.085;
-        const arcLength=.18+Math.min(1,t.spin/t.launchSpin)*.42;
-        for(let arc=0;arc<3;arc++){
-          const start=visualAngle+arc*TAU/3;
-          for(let j=0;j<4;j++){
-            const a=start+arcLength*j/4,b=start+arcLength*(j+1)/4;
-            tube(graphics,[t.x+radius*Math.cos(a),t.y+radius*Math.sin(a),z],
-              [t.x+radius*Math.cos(b),t.y+radius*Math.sin(b),z],.0015,4,col,.55);
-          }
-        }
-      }
+      if(motion.strength>.05)spinWake(graphics,center,t,motion,col);
       const speed=Math.hypot(t.vx||0,t.vy||0);
       const actor=i?'cpu':'player';
       const move=battle?.events.findLast(e=>e.time<=clock&&e.actor===actor&&(e.type==='boost'||e.type==='dodge'));
       const surge=move?clamp(1-(clock-move.time)/.38,0,1):0;
-      const strength=Math.max(surge,clamp((speed-.45)/1.15,0,1));
+      const deflection=hit?.kick?clamp(Math.abs(hit.kick)*2/t.body.mass,0,1)*clamp(1-age/.46,0,1):0;
+      const strength=Math.max(surge,deflection,clamp((speed-.45)/1.15,0,1));
       if(!calm&&strength>.04&&speed>.14&&(!cinema||clock<=battle.time)){
         rushInk(graphics,t,arena,baseZ,speed,clock,strength,col);
       }
@@ -531,36 +545,24 @@
             [t.x+radius*Math.cos(b),t.y+radius*Math.sin(b),height],.0025,4,'#ffb36b',pulse);
         }
       }
-      const eliminated=battle?.result && (battle.finalEvent.loser==='both'||battle.finalEvent.loser===(i?'cpu':'player'));
-      if(eliminated&&cinema&&!calm&&burst>0&&burst<.85){
-        floorWave(graphics,arena,t.x,t.y,.12+burst*.4,.018*(1-burst),0,'#ffc68e');
-      }
       const broken=eliminated && t.lock<=0;
       const settle=eliminated?(cinema?burst:1):0;
-      const tip=eliminated && !broken && t.spin<=0?settle*.98:0;
-      const turn=visualAngle+(eliminated && !broken && cinema?settle*(2-settle)*.8:0);
-      topDraws.push([t.build,center,size,turn,(t.leanX||0)+tip,t.leanY||0,broken?settle:0]);
+      const fall=cinema?clamp((cinema.elapsed-cinema.lead)/(cinema.landing-cinema.lead),0,1):1;
+      // Continue falling toward the low side of the rim, even when the last
+      // contact left the axis pointing away from the camera.
+      let ax=t.leanX||0,ay=t.leanY||0;
+      if(eliminated&&!broken&&t.spin<=0&&fall>0&&t.body){
+        const inclination=Math.hypot(ax,ay);
+        const direction=inclination>.04?Math.atan2(ay,ax):Math.atan2(t.vy,t.vx);
+        const tipAngle=mix(inclination,1.18,fall*fall);
+        ax=tipAngle*Math.cos(direction);
+        ay=tipAngle*Math.sin(direction);
+        // Let the rim take the weight as the top falls onto its side.
+        const support=Spin.floorSupport({...t,angle:motion.yaw,leanX:ax,leanY:ay},arena);
+        center[2]+=Math.max(0,support.height-baseZ);
+      }
+      topDraws.push([t.build,center,size,motion.yaw,ax,ay,broken?settle:0,motion.strength]);
     });
-    // Energy left in a spinning top leaves a broken luminous wake on the bowl.
-    if(battle&&!cinema&&!calm){
-      units.forEach((top,index)=>{
-        if(top.spin<=0)return;
-        const strength=clamp(top.spin/top.launchSpin,0,1);
-        const radius=(top.radius||.1)*(1.18+.12*strength);
-        const color=index?'#ff7968':'#d2fa65';
-        for(let arc=0;arc<3;arc++){
-          const start=top.angle*.7+arc*TAU/3;
-          for(let k=0;k<5;k++){
-            const a=start+k*.11,b=a+.08;
-            const point=angle=>{
-              const x=top.x+radius*Math.cos(angle),y=top.y+radius*Math.sin(angle);
-              return [x,y,floorHeight(arena,x,y)+.007];
-            };
-            tube(graphics,point(a),point(b),.0015+strength*.001,4,color,.8);
-          }
-        }
-      });
-    }
     if(!calm&&hit&&phase<1)contactStreaks(graphics,hit,phase,force,guarded,up);
     if(aura>0){
       const reduced=calm;
@@ -614,6 +616,29 @@
       pose(state,[0,0,0],1);gl.drawArrays(gl.TRIANGLES,0,graphics.length/10);
     }
     for(const args of topDraws)drawTop(state,...args);
+    // Short angular exposure. Depth-test against the solid tops so only exposed
+    // bevels and teeth leave a blur. Reuse the uploaded geometry at each angle.
+    if(battle&&!calm&&(!battle.result||cinema)){
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);
+      gl.depthMask(false);
+      gl.enable(gl.CULL_FACE);
+      gl.frontFace(gl.CW);
+      for(const [model,center,size,yaw,ax,ay,split,strength] of topDraws){
+        if(split||!(strength>.1))continue;
+        const mesh=topMesh(state,model);
+        bind(state,mesh.buffer);
+        for(let k=3;k>0;k--){
+          gl.blendColor(0,0,0,(.32-.052*k)*strength);
+          pose(state,center,size,rotation(yaw-k*.18*strength,ax,ay));
+          gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+        }
+      }
+      gl.frontFace(gl.CCW);
+      gl.disable(gl.CULL_FACE);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
     const ink=[];
     if(!calm){
       const dash=battle?.events.findLast(e=>e.actor==='player'&&e.type==='boost'&&e.time<=clock);
