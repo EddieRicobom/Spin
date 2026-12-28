@@ -146,7 +146,7 @@
     persist();
   }
   let page='',slot=1,exploded=false,rot=.8,pitch=.65,drag=null,previewOption=null,cueOn=false;
-  let arenaId=0,rivalId=1,aim=8,battle=null,pullStart=null,launchText='',last=0,acc=0,settingsOpen=false,lobbyOpen=false;
+  let arenaId=2,rivalId=1,aim=8,battle=null,pullStart=null,launchText='',last=0,acc=0,settingsOpen=false,lobbyOpen=false;
   function rollRival(){
     const rival=Spin.copy(Spin.presets[circuit.active&&circuit.stage<3?circuit.stage:rivalId]);
     rival.parts=Spin.slots.map(slot=>Math.floor(Math.random()*slot.options.length));

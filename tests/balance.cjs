@@ -18,7 +18,7 @@ function act(match) {
 const angles = [-48, 8, 52];
 const rows = [];
 for (const strategy of ['aggressive','observe']) for (let preset = 0; preset < 3; preset++) for (let rival = 0; rival < 3; rival++) {
-  for (let arena = 0; arena < 2; arena++) for (const angle of angles) {
+  for (let arena = 0; arena < Spin.arenas.length; arena++) for (const angle of angles) {
     const pull = Spin.pull(Spin.presets[preset], 1.155, angle);
     const match = Spin.newBattle(Spin.copy(Spin.presets[preset]), Spin.copy(Spin.presets[rival]),
       Spin.arenas[arena], pull.power, pull.angle);

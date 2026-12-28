@@ -180,6 +180,31 @@
     }
   }
   function floorHeight(arena,x,y){return Spin.floorZ?Spin.floorZ(arena,x,y):.12*(x*x+y*y);}
+  function gearTrack(out,arena,axis){
+    const t=arena.track,end=Spin.trackEnd(t),teeth=Math.ceil(2*end/.046);
+    const point=(i,offset,h)=>{
+      const p=Spin.trackPoint(t,axis,end*(2*i/teeth-1));
+      const x=p.x+p.nx*offset,y=p.y+p.ny*offset;
+      return [x,y,floorHeight(arena,x,y)+h];
+    };
+    for(let i=0;i<teeth;i++){
+      const strip=(a,b,z,w,color,glow=0,length=1)=>{
+        face(out,[point(i,a,z),point(i,b,w),point(i+length,b,w),point(i+length,a,z)],color,glow);
+      };
+      strip(.018,.018,0,.023,'#194268');
+      strip(.018,.079,.023,.023,'#10273c');
+      strip(.079,.079,.023,0,'#153858');
+      strip(.064,.077,.024,.024,'#45ffdf',1);
+      strip(.002,.002,.003,.027,'#159baf',.42,.54);
+      strip(.002,.047,.027,.027,i%4?'#32e4cb':'#c1fff4',.9,.54);
+      for(const j of [i,i+.54]){
+        face(out,[point(j,.002,.003),point(j,.018,.003),point(j,.018,.027),point(j,.002,.027)],'#198ba6');
+      }
+    }
+    for(const j of [0,teeth]){
+      face(out,[point(j,.018,0),point(j,.079,0),point(j,.079,.023),point(j,.018,.023)],'#52ffe0',1);
+    }
+  }
   function makeVenue(state,arena) {
     const data=[], cool=arena.gates===3, accent=cool?'#6be7ef':'#bfa6ff';
     const ground=r=>floorHeight(arena,r,0);
@@ -204,6 +229,7 @@
     // The gaps in the raised perimeter line up with the actual ring-out sectors.
     for(let j=0;j<arena.gates;j++){
       const a=arena.rotation+j*TAU/arena.gates,start=a+arena.opening,end=a+TAU/arena.gates-arena.opening;
+      if(arena.track)gearTrack(data,arena,(start+end)/2);
       const seg=Math.ceil((end-start)*18);
       band(data,1,rim,1.07,rim+.10,'#26384b',0,seg,start,end);
       band(data,1.07,rim+.10,1.15,rim+.10,'#acb5c5',0,seg,start,end);
@@ -503,12 +529,12 @@
       if(motion.strength>.05)spinWake(graphics,center,t,motion,col);
       const speed=Math.hypot(t.vx||0,t.vy||0);
       const actor=i?'cpu':'player';
-      const move=battle?.events.findLast(e=>e.time<=clock&&e.actor===actor&&(e.type==='boost'||e.type==='dodge'));
+      const move=battle?.events.findLast(e=>e.time<=clock&&e.actor===actor&&(e.type==='boost'||e.type==='dodge'||e.type==='sling'||e.type==='engage'));
       const surge=move?clamp(1-(clock-move.time)/.38,0,1):0;
       const deflection=hit?.kick?clamp(Math.abs(hit.kick)*2/t.body.mass,0,1)*clamp(1-age/.46,0,1):0;
       const strength=Math.max(surge,deflection,clamp((speed-.45)/1.15,0,1));
       if(!calm&&strength>.04&&speed>.14&&(!cinema||clock<=battle.time)){
-        rushInk(graphics,t,arena,baseZ,speed,clock,strength,col);
+        rushInk(graphics,t,arena,baseZ,speed,clock,strength,surge>0&&move.type==='sling'?'#5dffe5':col);
       }
       // Follow the recorded path, never future positions during slow motion.
       if(battle&&!calm&&speed>.14&&(!cinema||clock<=battle.time)){
@@ -641,7 +667,7 @@
     }
     const ink=[];
     if(!calm){
-      const dash=battle?.events.findLast(e=>e.actor==='player'&&e.type==='boost'&&e.time<=clock);
+      const dash=battle?.events.findLast(e=>e.time<=clock&&(e.type==='sling'||(e.actor==='player'&&e.type==='boost')));
       const rush=dash?clamp(1-(clock-dash.time)/.32,0,1):0;
       const strike=force>.55?.62*force*(1-phase)**2:0;
       const gain=Math.max(strike,rush,.86*Math.sin(Math.PI*clamp(release,0,1)));

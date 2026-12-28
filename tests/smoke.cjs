@@ -67,6 +67,7 @@ function dump(browser, url) {
     for (const [route, marker] of [['inicio', 'Minha garagem'], ['oficina', 'Fera Bit'], ['arena', 'Preparar puxada']]) {
       const html = await dump(browser, `http://127.0.0.1:${port}/Spin/#${route}`);
       assert.ok(html.includes(marker), `${route}: missing "${marker}"`);
+      if (route === 'arena') assert.match(html, /<option[^>]*\bselected\b[^>]*>Turbina<\/option>/, 'Turbina must be selected by default');
       assert.ok(!html.includes('Carregando Spin…'), `${route}: boot fallback was not replaced`);
       console.log(`${route}: rendered "${marker}"`);
     }

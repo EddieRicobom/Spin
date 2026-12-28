@@ -113,6 +113,15 @@
         if(e.time<=liveTime||match.time-e.time>.25)break;
         if(e.time>match.time)continue;
         if(e.type==='impact')collision(e,false);
+        if(e.type==='engage'){
+          sample('clash',at,.24,1.48,e.x);
+          scrape(at,.26,980,5600,.31);
+          for(let j=0;j<8;j++)tone(at+.038*j-.0019*j*j,.024,480+80*j,160,.085,'triangle');
+        }
+        if(e.type==='sling'){
+          scrape(at,.24,6200,420,.42);
+          tone(at,.18,390,62,.23);
+        }
         if(e.type==='rail'){
           sample('clash',at,.32,.64,e.x);
           scrape(at,.14,3700,740,.32);

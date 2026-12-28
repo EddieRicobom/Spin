@@ -15,6 +15,54 @@ function play({preset = 0, rival = 1, arena = 0, angle = 8, elapsed = 1.155, act
 }
 const resultOf = m => ({winner: m.result?.winner, reason: m.result?.reason, hits: m.hits, time: m.time});
 
+function trackMatch(angle=35, rival=2) {
+  return Spin.newBattle(Spin.copy(Spin.presets[0]), Spin.copy(Spin.presets[rival]), Spin.arenas[2], 1, angle);
+}
+function advanceTo(m, time) {
+  while (!m.result && m.time < time) Spin.step(m, Spin.physicsStep);
+}
+for (const angle of [-35,35]) {
+  const m=trackMatch(angle);
+  advanceTo(m,1);
+  const top=m.player, priorSpin=top.spin;
+  assert.ok(top.ride && Math.sign(top.ride.dir)===-Math.sign(angle));
+  const entry=m.events.find(e=>e.type==='engage' && e.actor==='player');
+  advanceTo(m,1.6);
+  const exit=m.events.find(e=>e.type==='sling' && e.actor==='player');
+  assert.ok(exit.speed>entry.speed*3 && exit.speed<=Spin.rules.track.maxSpeed);
+  assert.ok(top.spin<priorSpin-5 && !top.ride && top.trackDelay>0);
+  assert.ok(exit.x*exit.vx+exit.y*exit.vy<0, 'exit travels inward');
+  assert.ok(Math.abs(exit.x*exit.vy-exit.y*exit.vx)/exit.speed<.12, 'exit line crosses the central zone');
+  assert.equal(m.hits,0, 'no automatic hit');
+}
+{
+  const m=trackMatch(40,0);
+  advanceTo(m,1.85);
+  assert.deepEqual(m.events.filter(e=>e.type==='sling').map(e=>e.actor).sort(), ['cpu','player']);
+  assert.ok(m.events.some(e=>e.type==='impact' && e.intensity>4));
+}
+{
+  const m=trackMatch(35,0);
+  advanceTo(m,4.3);
+  assert.ok(m.player.ride);
+  advanceTo(m,4.55);
+  assert.ok(m.hits && !m.player.ride && m.player.trackDelay>0, 'contact breaks the ride');
+  assert.equal(m.events.filter(e=>e.type==='sling' && e.actor==='player').length,1);
+}
+for (const action of ['boost','guard','dodge']) {
+  const m=trackMatch();
+  advanceTo(m,1);
+  assert.ok(Spin.action(m,action));
+  assert.equal(Boolean(m.player.ride),action==='guard');
+}
+for (const state of [{spin:30},{vx:1,vy:0},{x:0,y:.79,vx:1,vy:0},{z:.3,grounded:false}]) {
+  const m=trackMatch();
+  Object.assign(m.player,{x:.79,y:0,vx:0,vy:1},state);
+  Spin.step(m,Spin.physicsStep);
+  assert.ok(!m.player.ride, 'low spin, radial approach, open gate and airborne tops must stay free');
+}
+console.log('Turbina engagement, release, interruption and counterplay passed.');
+
 const first = play();
 assert.ok(first.result, 'duel must finish');
 assert.ok(first.time <= Spin.rules.timeLimit + Spin.physicsStep, 'time limit must stop every duel');

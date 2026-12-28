@@ -82,7 +82,10 @@ Spin.stats = function(build) {
 };
 Spin.arenas = [
   {name:'Caldeira', gates:2, opening:.24, slope:.24, rotation:0, note:'Duas saídas opostas. O piso inclinado traz os Spins para o centro.'},
-  {name:'Tridente', gates:3, opening:.32, slope:.15, rotation:-.5, note:'Três saídas largas e piso mais plano. Cuidado com o recuo.'}
+  {name:'Tridente', gates:3, opening:.32, slope:.15, rotation:-.5, note:'Três saídas largas e piso mais plano. Cuidado com o recuo.'},
+  {name:'Turbina', gates:2, opening:.20, slope:.18, rotation:Math.PI/2,
+    track:{radius:.79,halfArc:1.02,bend:.18,turn:1.72},
+    note:'Raspe a ponta no trilho turquesa para trocar giro por velocidade. A curva dispara o Spin pelo centro. Experimente a ponta Plana a 35°.'}
 ];
 // Angular line engravings in a shared 32-unit die.
 Spin.beasts=[

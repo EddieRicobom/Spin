@@ -9,6 +9,7 @@
     dodge:{cost:Spin.costs.dodge,cooldown:2.4},
     deflection:{glanceSpeed:1.05,rimSpeed:2.8,maxSpeed:1.35,recovery:.55,maxShare:.14,gripScale:2.2},
     bowl:{gravity:5.2,bank:13,shoulder:.64,settling:9,drive:1.85},
+    track:{minSpin:42,minSpeed:.35,accel:6.2,maxSpeed:3.9,cost:5,recovery:.85},
     spin:{base:1.35,stamina:.007,speed:.20},
     lock:{base:8.8,attack:.15,mass:.03,stability:.009},
     beast:{ready:3},timeLimit:75
@@ -41,7 +42,8 @@
   Spin.newBattle=function(build,rival,arena,power,angle,remotePull){
     const rad=angle*Math.PI/180, v=.53+power*.52;
     const cord=Spin.cords[rival.cord]||Spin.cords[0];
-    const cpuAim=180+(rival.profile==='agressivo'?-7:rival.profile==='defensivo'?5:0);
+    const bankLaunch=arena.track&&!remotePull&&Spin.stats(rival).grip>=3;
+    const cpuAim=180+(bankLaunch?30:rival.profile==='agressivo'?-7:rival.profile==='defensivo'?5:0);
     const cpuPull=remotePull?{angle:180+remotePull.angle,power:remotePull.power}:Spin.pull(rival,.77*cord.duration,cpuAim);
     const cpuRad=cpuPull.angle*Math.PI/180, cpuV=.53+cpuPull.power*.52;
     const match={arena,player:top(build,-.53,v*Math.cos(rad),v*Math.sin(rad),power),
@@ -82,20 +84,20 @@
       const a=b[actor],r=b[actor==='player'?'cpu':'player'],f=Spin.beastOf(a.build);
       if(actor==='player')b.beastUsed=true;else b.cpuBeastUsed=true;
       const dx=r.x-a.x,dy=r.y-a.y,d=Math.hypot(dx,dy)||1;
-      const charge=force=>{a.vx+=dx/d*force;a.vy+=dy/d*force;};
+      const charge=force=>{detach(a);a.vx+=dx/d*force;a.vy+=dy/d*force;};
       switch(f.id){
         case 0:a.spin+=9;a.dodgeCooldown=0;break;
         case 1:a.guard=3;break;
         case 2:charge(.8);a.cooldown=0;break;
-        case 3:a.vz=.8;a.dodgeCooldown=0;break;
-        case 4:r.vz=.85;r.leanVX+=1;break;
+        case 3:detach(a);a.vz=.8;a.dodgeCooldown=0;break;
+        case 4:detach(r);r.vz=.85;r.leanVX+=1;break;
         case 5:r.spin=Math.max(1,r.spin-8);break;
         case 6:charge(1.4);break;
         case 7:a.lock=Math.min(100,a.lock+25);charge(.6);break;
-        case 8:a.vz=.55;a.vx-=dy/d*.85;a.vy+=dx/d*.85;break;
+        case 8:detach(a);a.vz=.55;a.vx-=dy/d*.85;a.vy+=dx/d*.85;break;
         case 9:r.lock=Math.max(1,r.lock-18);break;
         case 10:a.guard=1.7;a.lock=Math.min(100,a.lock+15);break;
-        case 11:a.spin+=7;a.vx-=a.x;a.vy-=a.y;break;
+        case 11:detach(a);a.spin+=7;a.vx-=a.x;a.vy-=a.y;break;
       }
       b.moves[actor].beast++;
       record(b,'beast',{actor,id:f.id,x:a.x,y:a.y});
@@ -104,12 +106,57 @@
     const self=b[actor],opponent=b[actor==='player'?'cpu':'player'];
     const ok=action==='boost'?boost(self,opponent):action==='dodge'?dodge(self,opponent):action==='guard'&&guard(self);
     if(ok){
+      if(action!=='guard')detach(self);
       const cost=Spin.rules[action]?.cost||0;
       b.moves[actor][action]++;b.moves[actor].spin+=cost;
       record(b,action,{actor,cost});
     }
     return ok;
   };
+  // Signed distance from the middle of each rack. The smaller end arcs
+  // join the bank tangentially. Rendering samples this same path.
+  Spin.trackEnd=t=>t.radius*t.halfArc+t.bend*t.turn;
+  Spin.trackPoint=function(t,axis,s){
+    const sign=Math.sign(s),arc=Math.min(t.halfArc,Math.abs(s)/t.radius);
+    const base=axis+sign*arc,angle=base+sign*Math.max(0,Math.abs(s)-t.radius*t.halfArc)/t.bend;
+    const nx=Math.cos(angle),ny=Math.sin(angle);
+    return {x:(t.radius-t.bend)*Math.cos(base)+t.bend*nx,
+      y:(t.radius-t.bend)*Math.sin(base)+t.bend*ny,nx,ny};
+  };
+  function detach(a){
+    if(!a.ride)return;
+    a.ride=null;
+    a.trackDelay=Spin.rules.track.recovery;
+  }
+  function followTrack(a,m,dt,dist,tangent){
+    const arena=m.arena,t=arena.track,rule=Spin.rules.track;
+    a.trackDelay=Math.max(0,(a.trackDelay||0)-dt);
+    if(a.spin<rule.minSpin){detach(a);return false;}
+    if(!a.ride){
+      if(a.trackDelay||!a.grounded||a.vz>0||a.dodgeTime>0||Math.abs(dist-t.radius)>.024||
+        Math.abs(tangent)<rule.minSpeed||Math.abs(a.x*a.vx+a.y*a.vy)>dist*Math.abs(tangent)*1.6)return false;
+      const angle=Math.atan2(a.y,a.x),sector=2*Math.PI/arena.gates;
+      const axis=arena.rotation+(Math.floor((angle-arena.rotation)/sector)+.5)*sector;
+      if(Math.abs(angle-axis)>t.halfArc)return false;
+      a.ride={axis,s:(angle-axis)*t.radius,dir:Math.sign(tangent),speed:Math.abs(tangent)};
+      record(m,'engage',{actor:a===m.player?'player':'cpu',x:a.x,y:a.y,speed:a.ride.speed});
+    }
+    const ride=a.ride,end=Spin.trackEnd(t);
+    const gain=Math.max(0,Math.min(rule.maxSpeed-ride.speed,rule.accel*dt*Math.min(1,a.spin/150)));
+    ride.speed+=gain;
+    a.spin-=gain*rule.cost;
+    ride.s+=ride.dir*ride.speed*dt;
+    const p=Spin.trackPoint(t,ride.axis,Math.max(-end,Math.min(end,ride.s)));
+    a.vx=-p.ny*ride.dir*ride.speed;a.vy=p.nx*ride.dir*ride.speed;
+    a.x=p.x;a.y=p.y;
+    if(Math.abs(ride.s)>=end){
+      record(m,'sling',{actor:a===m.player?'player':'cpu',x:a.x,y:a.y,vx:a.vx,vy:a.vy,speed:ride.speed});
+      const remaining=(Math.abs(ride.s)-end)/ride.speed;
+      a.x+=a.vx*remaining;a.y+=a.vy*remaining;
+      detach(a);
+    }
+    return true;
+  }
   function move(a,match,dt) {
     const arena=match.arena;
     const dist=Math.hypot(a.x,a.y), grip=a.stats.grip;
@@ -135,12 +182,15 @@
     const fx=(-nx*inward-ny*orbitForce)*traction;
     const fy=(-ny*inward+nx*orbitForce)*traction;
     const drag=Math.exp(-(.24+traction*recovery*.68*(1-flat))*dt);
-    a.vx=(a.vx+fx*dt)*drag;a.vy=(a.vy+fy*dt)*drag;
-    a.x+=a.vx*dt;a.y+=a.vy*dt;
+    const riding=arena.track&&followTrack(a,match,dt,dist,tangent);
+    if(!riding){
+      a.vx=(a.vx+fx*dt)*drag;a.vy=(a.vy+fy*dt)*drag;
+      a.x+=a.vx*dt;a.y+=a.vy*dt;
+    }
     const support=Spin.floorSupport(a,arena),floor=support.height;
     a.vz-=2.8*dt;
     a.z+=a.vz*dt;
-    if(a.z<=floor){
+    if(riding||a.z<=floor){
       const down=a.vz;
       a.z=floor;
       a.vz=0;
@@ -195,6 +245,7 @@
   // Rivals adapt their choices to their equipped parts and the current threat.
   function rivalAction(m) {
     const player=m.player, rival=m.cpu;
+    if(rival.ride){m.aiTimer=.15;return;}
     const profile=Spin.profileOf(rival.build);
     const dx=player.x-rival.x,dy=player.y-rival.y;
     const distance=Math.hypot(dx,dy)||1;
@@ -248,6 +299,7 @@
       move(a,m,dt/steps);move(b,m,dt/steps);
       const c=Spin.findContact(a,b);
       if(!c)continue;
+      detach(a);detach(b);
       const priorA=a.spin,priorB=b.spin;
       const response=Spin.resolveContact(a,b,c,m.contact<=0);
       for(const t of [a,b]){
