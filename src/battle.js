@@ -5,14 +5,14 @@
   Spin.costs={boost:3,guard:2,dodge:4};
   Spin.rules={
     boost:{cost:Spin.costs.boost,cooldown:2.0,impulse:.58},
-    guard:{cost:Spin.costs.guard,duration:.62,cooldown:1.9,factor:.30},
+    guard:{cost:Spin.costs.guard,duration:.62,cooldown:1.9,factor:.30,perfect:.16,counter:.85},
     dodge:{cost:Spin.costs.dodge,cooldown:2.4},
     deflection:{glanceSpeed:1.05,rimSpeed:2.8,maxSpeed:1.35,recovery:.55,maxShare:.14,gripScale:2.2},
     bowl:{gravity:5.2,bank:13,shoulder:.64,settling:9,drive:1.85},
-    track:{minSpin:42,minSpeed:.35,accel:6.2,maxSpeed:3.9,cost:5,recovery:.85},
+    track:{minSpin:42,minSpeed:.35,accel:6.2,maxSpeed:3.9,cost:5,recovery:.85,repeatCost:8,window:.24},
     spin:{base:1.35,stamina:.007,speed:.20},
     lock:{base:8.8,attack:.15,mass:.03,stability:.009},
-    beast:{ready:3},timeLimit:75
+    beast:{ready:3,multiplier:1.5},timeLimit:75
   };
   Spin.profiles={
     equilibrado:{label:'Equilibrado',reserve:.30,range:.34,guardDistance:.34,guardClosing:.40,edge:.76,windup:.20},
@@ -25,7 +25,7 @@
   function top(build,x,vx,vy,charge) {
     const stats=Spin.stats(build);
     const launchSpin=2.4*(74+26*charge);
-    return {build,stats,body:Spin.contactBody(build),x,y:0,vx,vy,launchSpin,spin:launchSpin,lock:100,radius:.10*stats.radius,
+    return {railMode:0,chain:0,perfect:0,counter:0,blocks:0,combo:[],peak:0,awake:0,build,stats,body:Spin.contactBody(build),x,y:0,vx,vy,launchSpin,spin:launchSpin,lock:100,radius:.10*stats.radius,
       z:0,vz:0,leanX:0,leanY:0,leanVX:0,leanVY:0,grounded:true,angle:0,cooldown:0,guard:0,guardCooldown:0,dodgeCooldown:0,dodgeTime:0,knockback:0,slide:0,windup:0,precession:0,entry:Math.abs(vy)/(Math.hypot(vx,vy)||1),
       orbit:Math.abs(vy)>.001?Math.sign(x*vy):(x<0?1:-1)};
   }
@@ -53,16 +53,35 @@
     for(const t of [match.player,match.cpu]) t.z=Spin.floorZ(arena,t.x,t.y);
     return match;
   };
+  function awaken(m,t,actor){
+    if(t.awake||(actor==='player'?m.beastUsed:m.cpuBeastUsed))return;
+    t.peak=Math.max(t.peak,Math.hypot(t.vx,t.vy));
+    while(t.combo.length&&m.time-t.combo[0]>5)t.combo.shift();
+    t.chain=t.combo.length;
+    const goal=Spin.beastOf(t.build).goal;
+    if(({combo:t.chain>=3,block:t.blocks>=2,speed:t.peak>=3.2,comeback:t.spin<=t.launchSpin*.35||t.lock<=35})[goal]){
+      t.awake=1;
+      record(m,'awaken',{actor});
+    }
+  }
   function boost(a,b) {
-    if(a.cooldown>0||a.spin<Spin.rules.boost.cost)return false;
+    const cost=a.counter>0?0:Spin.rules.boost.cost;
+    if(a.cooldown>0||a.spin<cost)return false;
     const dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy)||1;
-    const impulse=Spin.rules.boost.impulse+a.stats.speed*.009;
-    a.vx+=dx/d*impulse;a.vy+=dy/d*impulse;a.spin-=Spin.rules.boost.cost;a.cooldown=Spin.rules.boost.cooldown;
+    const impulse=(Spin.rules.boost.impulse+a.stats.speed*.009)*(a.counter>0?2:1);
+    if(a.railMode===2){
+      const speed=a.ride.speed+impulse;
+      a.vx=dx/d*speed;a.vy=dy/d*speed;
+    }else{
+      a.vx+=dx/d*impulse;a.vy+=dy/d*impulse;
+    }
+    a.counter=0;
+    a.spin-=cost;a.cooldown=Spin.rules.boost.cooldown;
     return true;
   }
   function guard(a){
     if(a.guardCooldown>0||a.spin<Spin.rules.guard.cost)return false;
-    a.guard=Spin.rules.guard.duration;a.guardCooldown=Spin.rules.guard.cooldown;a.spin-=Spin.rules.guard.cost;return true;
+    a.perfect=Spin.rules.guard.perfect;a.guard=Spin.rules.guard.duration;a.guardCooldown=Spin.rules.guard.cooldown;a.spin-=Spin.rules.guard.cost;return true;
   }
   Spin.dodgeCost=Spin.rules.dodge.cost;
   function dodge(a,b){
@@ -84,30 +103,40 @@
       const a=b[actor],r=b[actor==='player'?'cpu':'player'],f=Spin.beastOf(a.build);
       if(actor==='player')b.beastUsed=true;else b.cpuBeastUsed=true;
       const dx=r.x-a.x,dy=r.y-a.y,d=Math.hypot(dx,dy)||1;
-      const charge=force=>{detach(a);a.vx+=dx/d*force;a.vy+=dy/d*force;};
+      const power=a.awake?Spin.rules.beast.multiplier:1;
+      const charge=force=>{detach(a);a.vx+=dx/d*force*power;a.vy+=dy/d*force*power;};
       switch(f.id){
-        case 0:a.spin+=9;a.dodgeCooldown=0;break;
-        case 1:a.guard=3;break;
+        case 0:a.spin+=9*power;a.dodgeCooldown=0;break;
+        case 1:a.guard=3*power;break;
         case 2:charge(.8);a.cooldown=0;break;
-        case 3:detach(a);a.vz=.8;a.dodgeCooldown=0;break;
-        case 4:detach(r);r.vz=.85;r.leanVX+=1;break;
-        case 5:r.spin=Math.max(1,r.spin-8);break;
+        case 3:detach(a);a.vz=.8*power;a.dodgeCooldown=0;break;
+        case 4:detach(r);r.vz=.85*power;r.leanVX+=power;break;
+        case 5:r.spin=Math.max(1,r.spin-8*power);break;
         case 6:charge(1.4);break;
-        case 7:a.lock=Math.min(100,a.lock+25);charge(.6);break;
-        case 8:detach(a);a.vz=.55;a.vx-=dy/d*.85;a.vy+=dx/d*.85;break;
-        case 9:r.lock=Math.max(1,r.lock-18);break;
-        case 10:a.guard=1.7;a.lock=Math.min(100,a.lock+15);break;
-        case 11:detach(a);a.spin+=7;a.vx-=a.x;a.vy-=a.y;break;
+        case 7:a.lock=Math.min(100,a.lock+25*power);charge(.6);break;
+        case 8:detach(a);a.vz=.55*power;a.vx-=dy/d*.85*power;a.vy+=dx/d*.85*power;break;
+        case 9:r.lock=Math.max(1,r.lock-18*power);break;
+        case 10:a.guard=1.7*power;a.lock=Math.min(100,a.lock+15*power);break;
+        case 11:detach(a);a.spin+=7*power;a.vx-=a.x*power;a.vy-=a.y*power;break;
       }
       b.moves[actor].beast++;
-      record(b,'beast',{actor,id:f.id,x:a.x,y:a.y});
+      record(b,'beast',{actor,awake:a.awake,id:f.id,x:a.x,y:a.y});
       return true;
     }
     const self=b[actor],opponent=b[actor==='player'?'cpu':'player'];
+    const counter=action==='boost'&&self.counter>0;
     const ok=action==='boost'?boost(self,opponent):action==='dodge'?dodge(self,opponent):action==='guard'&&guard(self);
     if(ok){
+      let cost=counter?0:Spin.rules[action].cost;
+      if(action==='guard'&&self.railMode===1&&self.spin>=Spin.rules.track.minSpin+Spin.rules.track.repeatCost){
+        self.ride.repeat=true;
+        self.spin-=Spin.rules.track.repeatCost;
+        cost+=Spin.rules.track.repeatCost;
+        self.railMode=3;
+        record(b,'repeat',{actor});
+      }
+      if(action==='boost'&&self.railMode===2)record(b,'intercept',{actor});
       if(action!=='guard')detach(self);
-      const cost=Spin.rules[action]?.cost||0;
       b.moves[actor][action]++;b.moves[actor].spin+=cost;
       record(b,action,{actor,cost});
     }
@@ -125,7 +154,7 @@
   };
   function detach(a){
     if(!a.ride)return;
-    a.ride=null;
+    a.ride=null;a.railMode=0;
     a.trackDelay=Spin.rules.track.recovery;
   }
   function followTrack(a,m,dt,dist,tangent){
@@ -146,6 +175,24 @@
     ride.speed+=gain;
     a.spin-=gain*rule.cost;
     ride.s+=ride.dir*ride.speed*dt;
+    // Cross the gap on a straight chord, exposed to contact before the second rail.
+    const arc=t.radius*t.halfArc;
+    if(ride.repeat&&ride.dir*ride.s>=arc){
+      const start=Spin.trackPoint(t,ride.axis,ride.dir*arc);
+      const next=ride.axis+ride.dir*2*Math.PI/arena.gates;
+      const stop=Spin.trackPoint(t,next,-ride.dir*arc);
+      const dx=stop.x-start.x,dy=stop.y-start.y,len=Math.hypot(dx,dy);
+      const offset=ride.dir*ride.s-arc;
+      if(offset<len){
+        a.vx=dx/len*ride.speed;a.vy=dy/len*ride.speed;
+        a.x=start.x+dx*offset/len;a.y=start.y+dy*offset/len;
+        return true;
+      }
+      ride.axis=next;ride.s=ride.dir*(-arc+offset-len);
+      ride.repeat=false;ride.second=true;
+    }
+    const remaining=end-ride.dir*ride.s;
+    a.railMode=ride.repeat?3:ride.dir*ride.s>=arc||remaining<=ride.speed*rule.window?2:ride.second?4:1;
     const p=Spin.trackPoint(t,ride.axis,Math.max(-end,Math.min(end,ride.s)));
     a.vx=-p.ny*ride.dir*ride.speed;a.vy=p.nx*ride.dir*ride.speed;
     a.x=p.x;a.y=p.y;
@@ -214,6 +261,7 @@
     a.leanY=Math.max(-.7,Math.min(.7,a.leanY+a.leanVY*dt));
     a.spin=Math.max(0,a.spin-(drive*traction+Spin.rules.spin.base-a.stats.stamina*Spin.rules.spin.stamina+Math.hypot(a.vx,a.vy)*Spin.rules.spin.speed)*dt);
     a.angle+=a.spin*Spin.angularSpeedPerSpin*dt;
+    a.perfect=Math.max(0,a.perfect-dt);a.counter=Math.max(0,a.counter-dt);
     a.cooldown=Math.max(0,a.cooldown-dt);a.guard=Math.max(0,a.guard-dt);a.guardCooldown=Math.max(0,a.guardCooldown-dt);
     a.dodgeTime=Math.max(0,a.dodgeTime-dt);a.dodgeCooldown=Math.max(0,a.dodgeCooldown-dt);
     a.knockback=Math.max(0,a.knockback-dt);
@@ -319,6 +367,22 @@
         for(const t of [a,b])t.slide=Math.min(1,Math.abs(kick)/t.body.mass*2);
       }
       hit(a,b,speed,1-drive);hit(b,a,speed,drive);
+      const clash=a.perfect>0&&b.perfect>0;
+      for(const [defender,other,actor] of [[a,b,'player'],[b,a,'cpu']]){
+        defender.combo.push(m.time);
+        if(defender.guard>0)defender.blocks++;
+        if(defender.perfect<=0||speed<.35)continue;
+        defender.perfect=0;
+        defender.spin+=Spin.rules.guard.cost;
+        m.moves[actor].spin-=Spin.rules.guard.cost;
+        defender.counter=Spin.rules.guard.counter;
+        defender.cooldown=0;
+        const dx=other.x-defender.x,dy=other.y-defender.y;
+        const push=Math.min(1.5,.5+speed*.4)/(Math.hypot(dx,dy)||1);
+        if(!clash){defender.vx*=.55;defender.vy*=.55;}
+        other.vx+=dx*push;other.vy+=dy*push;
+        record(m,'parry',{actor});
+      }
       m.hits++;m.contact=.16;m.flash=.23;
       m.impact={x:c.x,y:c.y,z:c.z};
       record(m,'impact',{...m.impact,intensity:speed,bearing:Math.atan2(c.ny,c.nx),guarded,
@@ -326,6 +390,7 @@
         damage:{player:before.player-a.lock,cpu:before.cpu-b.lock},
         spinDamage:{player:Math.max(0,priorA-a.spin),cpu:Math.max(0,priorB-b.spin)}});
     }
+    awaken(m,a,'player');awaken(m,b,'cpu');
     let la=loss(a),lb=loss(b);
     if(la||lb)finish(m,la&&lb?'Queda simultânea':la||lb,la&&lb?'draw':la?'cpu':'player');
     else if(m.time>=Spin.rules.timeLimit){

@@ -15,15 +15,27 @@ function act(match) {
   return '';
 }
 
+// Sample the visible state every 100 ms. Use the same launches as the passive strategy.
+function timedAction(match) {
+  const a=match.player,b=match.cpu;
+  if(a.counter>0||a.railMode===2)return 'boost';
+  if(a.awake&&match.time>Spin.rules.beast.ready&&!match.beastUsed)return 'beast';
+  const x=b.x-a.x,y=b.y-a.y,d=Math.hypot(x,y);
+  const closing=((a.vx-b.vx)*x+(a.vy-b.vy)*y)/(d||1);
+  if(!a.ride&&closing>.6&&d<.21+closing*.12)return 'guard';
+  return '';
+}
+
 const angles = [-48, 8, 52];
 const rows = [];
-for (const strategy of ['aggressive','observe']) for (let preset = 0; preset < 3; preset++) for (let rival = 0; rival < 3; rival++) {
+for (const strategy of ['aggressive','observe','timed']) for (let preset = 0; preset < 3; preset++) for (let rival = 0; rival < 3; rival++) {
   for (let arena = 0; arena < Spin.arenas.length; arena++) for (const angle of angles) {
     const pull = Spin.pull(Spin.presets[preset], 1.155, angle);
     const match = Spin.newBattle(Spin.copy(Spin.presets[preset]), Spin.copy(Spin.presets[rival]),
       Spin.arenas[arena], pull.power, pull.angle);
     for (let step = 0; step < Math.ceil((Spin.rules.timeLimit + 1) / Spin.physicsStep) && !match.result; step++) {
-      const action = strategy === 'aggressive' ? act(match) : '';
+      const action = strategy === 'aggressive' ? act(match) :
+        strategy === 'timed' && step % 6 === 0 ? timedAction(match) : '';
       if (action) Spin.action(match, action);
       Spin.step(match, Spin.physicsStep);
     }

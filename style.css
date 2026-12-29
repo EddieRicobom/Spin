@@ -261,3 +261,11 @@ nav a[aria-current=page]{background:#352b51;box-shadow:inset 0 -3px var(--lime);
 .backup input{max-width:100%}
 .backup label{min-width:0}
 .backup input::file-selector-button{background:#322b50;color:var(--ink);border:1px solid var(--line);padding:8px;cursor:pointer}
+
+.technique{position:absolute;z-index:4;inset:auto 6px 96px;display:grid;justify-items:center;gap:4px;pointer-events:none;font:700 .78rem/1.3 system-ui;text-align:center}
+.technique>*{padding:4px 10px;border-radius:5px;background:#08141dea;color:#d6e5ec}
+.technique>*:empty{display:none}
+.technique strong{position:absolute;bottom:100%;margin-bottom:4px;color:#a8fbff;border:1px solid #59bccd}
+.technique .ready,.summoning.awakened strong{color:#ffe795;text-shadow:0 0 12px #ffab33}
+.battle-active .arena-controls button.empowered:not(:disabled){border-color:#fff7ac;background:linear-gradient(135deg,#62441a,#402044);box-shadow:0 0 16px #ffbd4266,inset 0 0 12px #ffcc4822;color:#fff7bc}
+@media(max-width:760px){.technique{bottom:76px;font-size:.68rem}}

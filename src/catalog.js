@@ -109,6 +109,13 @@ Spin.beastOf=b=>{
 };
 Spin.sigil=f=>'<svg viewBox="0 0 32 32" aria-hidden="true"><polyline points="'+f.path+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="bevel"/></svg>';
 
+Spin.awakeningGoals={
+  combo:'3 impactos em 5 s',block:'2 impactos defendidos',
+  comeback:'35% de giro ou 35 de trava',speed:'Atinja velocidade 3,2'
+};
+Spin.beasts.forEach((f,i)=>{
+  f.goal=['comeback','block','combo','speed','combo','comeback','speed','block','speed','combo','block','comeback'][i];
+});
 Spin.beastEffects=['Recupera 9 de giro e libera a esquiva.','Ativa a guarda por 3 segundos.','Avança e libera outro impulso.','Salta e libera a esquiva.','Ergue e desequilibra o rival.','Drena até 8 de giro do rival.','Dispara em direção ao adversário.','Repara até 25 de trava e avança.','Salta de lado para mudar a trajetória.','Remove até 18 da trava rival.','Repara até 15 de trava e protege por 1,7 s.','Recupera 7 de giro e acelera rumo ao centro.'];
 
 // Stable identifiers keep saves and online builds valid when the catalog grows.
@@ -124,7 +131,7 @@ Spin.slots.forEach(slot=>{
 });
 Spin.beasts.forEach(beast=>{beast.key='beast-'+slug(beast.name);});
 Spin.presets.forEach((preset,i)=>{preset.beast=Spin.beasts[[2,4,5][i]].key;});
-Spin.protocol=2;
+Spin.protocol=3;
 Spin.saveVersion=2;
 Spin.byId=(list,id)=>list.find(item=>item.id===id)||null;
 Spin.indexOfId=(list,id)=>list.findIndex(item=>item.id===id);

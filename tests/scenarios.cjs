@@ -252,3 +252,52 @@ assert.equal(partial.launcher, Spin.presets[0].launcher, 'unknown launcher falls
 assert.equal(partial.cord, 2, 'known cord still resolves');
 
 console.log('scenario repeatability, early pull, exit, desmonte, draw, time limit, beast, costs, and stable-ID round-trip passed.');
+
+for(const angle of [-35,35]){
+  const m=trackMatch(angle),t=m.player;
+  advanceTo(m,.9);
+  assert.equal(t.railMode,1);
+  assert.ok(Spin.action(m,'guard'));
+  assert.equal(m.moves.player.spin,Spin.costs.guard+Spin.rules.track.repeatCost);
+  advanceTo(m,1.7);
+  assert.equal(t.railMode,4);
+  advanceTo(m,1.95);
+  assert.equal(t.railMode,2);
+  const speed=t.ride.speed;
+  assert.ok(Spin.action(m,'boost'));
+  assert.ok(!t.ride&&Math.hypot(t.vx,t.vy)>speed);
+  assert.ok(t.vx*(m.cpu.x-t.x)+t.vy*(m.cpu.y-t.y)>0);
+  assert.equal(m.events.at(-2).type,'intercept');
+}
+for(const early of [false,true]){
+  const m=trackMatch(),t=m.player;
+  Spin.action(m,'guard');
+  if(early)advanceTo(m,.22);
+  Object.assign(t,{x:-.1,y:0,vx:1,vy:0,cooldown:1});
+  Object.assign(m.cpu,{x:.1,y:0,vx:-1,vy:0});
+  advanceTo(m,m.time+.08);
+  assert.ok(t.blocks);
+  assert.equal(t.counter>0,!early);
+  assert.equal(Spin.action(m,'boost'),!early);
+  assert.equal(t.counter,0);
+  assert.equal(m.moves.player.spin,early?Spin.costs.guard:0);
+}
+for(const f of Spin.beasts){
+  const m=trackMatch(),t=m.player;
+  t.build.beast=f.key;
+  m.time=4;
+  Spin.step(m,Spin.physicsStep);
+  assert.equal(t.awake,0);
+  if(f.goal==='combo')t.combo=[1,2,3];
+  if(f.goal==='speed')t.vx=3.6;
+  if(f.goal==='block')t.blocks=2;
+  if(f.goal==='comeback')t.lock=30;
+  Spin.step(m,Spin.physicsStep);
+  assert.equal(t.awake,1,f.name);
+  assert.ok(Spin.action(m,'beast'));
+  assert.equal(m.events.at(-1).awake,1);
+  assert.ok(!Spin.action(m,'beast'));
+  if(f.id===1)assert.equal(t.guard,3*Spin.rules.beast.multiplier);
+  if(f.id===9)assert.equal(m.cpu.lock,100-18*Spin.rules.beast.multiplier);
+}
+console.log('Perfect guard, second pass, interception and 12 awakenings passed.');

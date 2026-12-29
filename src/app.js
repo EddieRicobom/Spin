@@ -165,7 +165,7 @@
   }
   const flipSide=side=>side==='player'?'cpu':side==='cpu'?'player':side;
   function snapshotOnline(m){
-    const clean=t=>Object.fromEntries(['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown'].map(k=>[k,t[k]]));
+    const clean=t=>Object.fromEntries(['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown','railMode','counter','blocks','chain','peak','awake'].map(k=>[k,t[k]]));
     return {time:m.time,player:clean(m.player),cpu:clean(m.cpu),hits:m.hits,events:m.events.slice(-16),result:m.result,finalEvent:m.finalEvent,summary:m.summary,moves:m.moves,beastUsed:m.beastUsed,cpuBeastUsed:m.cpuBeastUsed};
   }
   function startOnline(){
@@ -199,7 +199,7 @@
     }else if(msg.type==='state'&&!online.host&&battle&&msg.state){
       const state=msg.state;
       if(!Number.isFinite(state.time)||!state.player||!state.cpu)return;
-      const copy=(to,from)=>{for(const k of ['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown'])if(Number.isFinite(from[k]))to[k]=from[k];};
+      const copy=(to,from)=>{for(const k of ['x','y','z','vx','vy','vz','leanX','leanY','spin','lock','angle','guard','dodgeTime','radius','launchSpin','cooldown','guardCooldown','dodgeCooldown','railMode','counter','blocks','chain','peak','awake'])if(Number.isFinite(from[k]))to[k]=from[k];};
       if(state.time<battle.time)return;
       copy(battle.player,state.cpu);copy(battle.cpu,state.player);
       battle.history.push({time:state.time,player:{x:battle.player.x,y:battle.player.y,z:battle.player.z},cpu:{x:battle.cpu.x,y:battle.cpu.y,z:battle.cpu.z}});
@@ -239,8 +239,8 @@
     if(!battleAction('beast'))return false;
     if(online&&!online.host)battle.beastUsed=true;
     const f=Spin.beastOf(build()),fx=document.createElement('div');
-    fx.className='summoning';fx.style.setProperty('--aura',f.color);
-    fx.innerHTML='<div class="spirit">'+Spin.sigil(f)+'<span class="beast-art" aria-hidden="true" style="--bx:'+(f.id%4*100/3)+'%;--by:'+Math.floor(f.id/4)*50+'%"></span></div><strong>'+f.skill+'</strong>';
+    fx.className=battle.player.awake?'summoning awakened':'summoning';fx.style.setProperty('--aura',f.color);
+    fx.innerHTML='<div class="spirit">'+Spin.sigil(f)+'<span class="beast-art" aria-hidden="true" style="--bx:'+(f.id%4*100/3)+'%;--by:'+Math.floor(f.id/4)*50+'%"></span></div><strong>'+(battle.player.awake?'DESPERTAR · ':'')+f.skill+'</strong>';
     fx.dataset.element=f.element;
     for(let i=0;i<24;i++){
       const shard=document.createElement('i');
@@ -351,7 +351,7 @@
     const stage=app.querySelector('.workshop-bench .stage');
     stage.insertAdjacentHTML('beforeend','<div class="mobile-workshop-stats stats">'+app.querySelector('.workshop-specs .stats').innerHTML+'</div>');
     const f=Spin.beastOf(b);
-    app.querySelector('.workshop-specs').insertAdjacentHTML('beforeend','<section class="beast-select"><label for="beast">Fera Bit</label><select id="beast">'+Spin.beasts.map(v=>'<option value="'+v.key+'" '+(v.key===f.key?'selected':'')+'>'+v.name+' · '+v.element+'</option>').join('')+'</select><div style="color:'+f.color+'"><span class="beast-portrait"><span class="beast-art" aria-hidden="true" style="--bx:'+(f.id%4*100/3)+'%;--by:'+Math.floor(f.id/4)*50+'%"></span>'+Spin.sigil(f)+'</span><strong>'+f.skill+'</strong></div><small>'+Spin.beastEffects[f.id]+'</small></section>');
+    app.querySelector('.workshop-specs').insertAdjacentHTML('beforeend','<section class="beast-select"><label for="beast">Fera Bit</label><select id="beast">'+Spin.beasts.map(v=>'<option value="'+v.key+'" '+(v.key===f.key?'selected':'')+'>'+v.name+' · '+v.element+'</option>').join('')+'</select><div style="color:'+f.color+'"><span class="beast-portrait"><span class="beast-art" aria-hidden="true" style="--bx:'+(f.id%4*100/3)+'%;--by:'+Math.floor(f.id/4)*50+'%"></span>'+Spin.sigil(f)+'</span><strong>'+f.skill+'</strong></div><small>'+Spin.beastEffects[f.id]+' Despertar (+50%): '+Spin.awakeningGoals[f.goal]+'.</small></section>');
     app.querySelectorAll('[data-thumbnail]').forEach(canvas=>drawPartThumbnail(canvas,b,+canvas.dataset.thumbnail));
   }
   function selector(label,id,items,current){
@@ -401,7 +401,7 @@
       '<div class="launch-meter"><div class="launch-meter-label"><strong>'+(pullStart===null?'Prepare sua puxada':'Escolha o momento de soltar')+'</strong><small id="pull-status" aria-live="polite">Segure e solte, ou clique duas vezes. Solte na faixa verde.</small></div><div class="pull" aria-label="Janela da puxada"><i style="left:'+((.77-rig.cord.window)*100)+'%;width:'+rig.cord.window*200+'%"></i><b id="marker"></b></div></div>'+
       button('pull',pullStart===null?'Preparar puxada':'Soltar corda',true)+
       '<p class="launch-rig">'+rig.launcher.name+' · '+rig.cord.name+'</p>'+settings+'</div>';
-    const controls='<p class="note">O impulso mira o adversário e custa '+Spin.costs.boost+' de giro. A guarda absorve parte do próximo impacto por '+Spin.rules.guard.duration.toFixed(2).replace('.',',')+' s e custa '+Spin.costs.guard+'. A esquiva custa '+Spin.costs.dodge+' de giro e recarrega em '+Spin.rules.dodge.cooldown.toFixed(1).replace('.',',')+' s. Nenhum comando gasta trava: ela só cai com impactos e Feras Bit.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true,'aria-keyshortcuts="Space"')+button('guard','Guarda · G',false,'aria-keyshortcuts="G"')+button('dodge','Esquiva · E',false,'aria-keyshortcuts="E"')+button('beast','Fera · F',false,'aria-keyshortcuts="F"')+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
+    const controls='<p class="note">O impulso mira o adversário e custa '+Spin.costs.boost+' de giro. A guarda absorve parte do próximo impacto por '+Spin.rules.guard.duration.toFixed(2).replace('.',',')+' s e custa '+Spin.costs.guard+'. A esquiva custa '+Spin.costs.dodge+' de giro e recarrega em '+Spin.rules.dodge.cooldown.toFixed(1).replace('.',',')+' s. Defenda no último instante para devolver o golpe e recuperar o custo da guarda. O próximo impulso sai grátis com força dobrada por 0,85 s. Na Turbina, use Guarda no início do trilho para repetir a passagem (+8 de giro) ou Impulso na curva para interceptar. Nenhum comando gasta trava: ela só cai com impactos e Feras Bit.</p><div class="actions arena-controls">'+button('boost','Impulso · Espaço',true,'aria-keyshortcuts="Space"')+button('guard','Guarda · G',false,'aria-keyshortcuts="G"')+button('dodge','Esquiva · E',false,'aria-keyshortcuts="E"')+button('beast','Fera · F',false,'aria-keyshortcuts="F"')+'</div><p class="note info">Choques de raspão gastam giro. Acerte de frente para quebrar a trava ou empurre o rival por uma abertura coral.</p>';
     const result=battle?.cinematic ? null : battle?.result;
     const end=battle?.cinematic?'<div class="result" role="status"><strong>Jogada final</strong><p>Replay</p>'+button('skip','Ver resultado')+'</div>':result?'<div class="result" tabindex="-1"><strong>'+({player:'Vitória!',cpu:'Derrota',draw:'Empate'})[result.winner]+'</strong><p>'+result.reason+' · '+battle.hits+' impactos · '+battle.time.toFixed(1)+' s</p>'+resultDetail(battle)+'</div><div class="actions">'+button('retry','Jogar de novo',true)+'<a class="btn" href="#oficina">Ajustar peças</a></div>'+prizeMarkup():'';
     const lobby=circuit.active?'': '<details class="online-lobby" '+(lobbyOpen||online?'open':'')+'><summary>Duelo online</summary>'+(online?'<p role="status">'+onlineStatus+'</p><button data-do="online-close">Sair da sala</button>':'<p>Crie uma sala e compartilhe o código com um amigo.</p><div class="actions"><button data-do="online-host">Criar sala</button><input id="room-code" maxlength="6" placeholder="Código da sala" aria-label="Código da sala"><button data-do="online-join">Entrar</button></div><p role="status">'+onlineStatus+'</p>')+'</details>';
@@ -409,6 +409,7 @@
     if(fighting){
       const board=app.querySelector('.board');
       board.append(app.querySelector('.hud'),app.querySelector('.arena-controls'));
+      board.insertAdjacentHTML('beforeend','<div class="technique"><span class="goal"></span><strong role="status"></strong></div>');
     }
     if(!battle&&prizes.length)app.insertAdjacentHTML('beforeend',prizeMarkup());
     hud();
@@ -433,16 +434,34 @@
     cueOn=charging;
     const summon=$('[data-do="beast"]');
     if(summon&&battle){
+      const t=battle.player,f=Spin.beastOf(t.build);
+      const progress={combo:t.chain+'/3 · impactos em 5 s',block:t.blocks+'/2 · defesas',speed:t.peak.toFixed(1).replace('.',',')+'/3,2 · velocidade',comeback:'35% de giro ou 35 de trava'};
+      const goal=$('.technique .goal');
+      goal.textContent=battle.beastUsed?'':f.name+' · '+(t.awake?'Despertou! +50%':progress[f.goal]);
+      goal.classList.toggle('ready',!!t.awake);
+      const signal=$('.technique strong');
+      const recent=battle.events.findLast(e=>battle.time-e.time<.85&&
+        (e.type==='intercept'||e.type==='parry'||e.type==='beast'&&e.awake));
+      const label=recent&&({intercept:'Interceptação',parry:'Guarda perfeita',beast:'Fera desperta'})[recent.type];
+      const message=t.counter>0?'Guarda perfeita · Impulso 2× grátis':
+        t.railMode===2?'Curva · Impulso agora!':
+        t.railMode===1&&t.guardCooldown<=0&&t.spin>=Spin.rules.track.minSpin+Spin.rules.track.repeatCost+Spin.costs.guard?'Guarda · segunda passagem (+8)':
+        t.railMode===3?'Segunda passagem!':t.railMode===4?'Prepare o impulso':
+        charging?'Ataque rival · defenda!':recent?(recent.actor==='cpu'?'Rival · ':'')+label:'';
+      if(signal.textContent!==message)signal.textContent=message;
+      summon.classList.toggle('empowered',!!t.awake&&!battle.beastUsed);
       summon.disabled=battle.beastUsed||battle.time<Spin.rules.beast.ready;
-      summon.textContent=battle.beastUsed?'Fera invocada':battle.time<Spin.rules.beast.ready?'Despertando · '+Math.ceil(Spin.rules.beast.ready-battle.time)+' s':'Invocar '+Spin.beastOf(battle.player.build).name;
+      summon.textContent=battle.beastUsed?'Fera invocada':battle.time<Spin.rules.beast.ready?'Despertando · '+Math.ceil(Spin.rules.beast.ready-battle.time)+' s':(t.awake?'Despertar · ':'Invocar ')+f.name;
     }
     if(battle&&!battle.result)for(const [id,cd,cost] of [['boost','cooldown',Spin.costs.boost],['guard','guardCooldown',Spin.costs.guard],['dodge','dodgeCooldown',Spin.costs.dodge]]){
       const btn=$('[data-do="'+id+'"]');
       if(btn){
-        btn.disabled=battle.player[cd]>0||(id==='dodge'?battle.player.spin<=cost:battle.player.spin<cost);
+        btn.disabled=battle.player[cd]>0||!(id==='boost'&&battle.player.counter>0)&&(id==='dodge'?battle.player.spin<=cost:battle.player.spin<cost);
         const names={boost:['Impulso','Espaço'],guard:['Guarda','G'],dodge:['Esquiva','E']};
         const [name,shortcut]=names[id];
-        btn.textContent=battle.player[cd]>0?name+' · '+battle.player[cd].toFixed(1)+' s':btn.disabled?name+' · giro insuficiente':name+' · '+shortcut;
+        const special=!btn.disabled&&id==='boost'&&(battle.player.railMode===2||battle.player.counter>0);
+        btn.classList.toggle('empowered',special);
+        btn.textContent=special?(battle.player.railMode===2?'Interceptar':'Contra-atacar'):battle.player[cd]>0?name+' · '+battle.player[cd].toFixed(1)+' s':btn.disabled?name+' · giro insuficiente':name+' · '+shortcut;
       }
     }
   }
@@ -598,7 +617,8 @@
         release=null;acc=0;arenaPage();
       }
       if(arenaReady&&battle&&!battle.result&&(!online||online.host)){
-        acc+=dt;
+        const slow=!online&&!reduced.matches&&battle.player.counter>Spin.rules.guard.counter-.12;
+        acc+=dt*(slow ? .4 : 1);
         while(acc>=Spin.physicsStep&&!battle.result){Spin.step(battle,Spin.physicsStep);acc-=Spin.physicsStep;}
         if(online&&online.host&&(now-lastSync>50||battle.result)){online.send({type:'state',state:snapshotOnline(battle)});lastSync=now;}
         if(battle.result){
@@ -609,9 +629,9 @@
           }
           arenaPage();
         }
-        else if(now-hudAt>80){hud();hudAt=now;}
+        else if(now-hudAt>32){hud();hudAt=now;}
       }
-      if(online&&!online.host&&battle&&!battle.result&&now-hudAt>80){hud();hudAt=now;}
+      if(online&&!online.host&&battle&&!battle.result&&now-hudAt>32){hud();hudAt=now;}
       if(pullStart!==null){const p=Spin.pull(build(),(now-pullStart)/1000,aim);const marker=$('#marker');if(marker)marker.style.left=(100*p.mark)+'%';const status=$('#pull-status');const message=p.perfect?'Janela ideal: solte agora.':'Fora da janela ideal.';if(status&&status.textContent!==message)status.textContent=message;}
       let view=battle;
       if(arenaReady&&battle?.cinematic){

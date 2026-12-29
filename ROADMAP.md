@@ -160,3 +160,9 @@ A simulação principal usa 60 passos por segundo e mantém subdivisões adaptat
 - **E1 (parcial):** circuito local de três etapas com progresso persistido e registro idempotente por partida. Testes simulam retomada e repetição do registro; o início do circuito e o lançamento por dois cliques foram verificados no navegador. Completar o circuito e verificar interrupções nas diferentes etapas ainda é necessário.
 
 **Validação:** `npm test` cobre contato, cenários, matriz, saves e sinalização online simulada. Os testes de save e online usam ambiente simulado; eles não comprovam o comportamento em navegadores ou dispositivos físicos.
+
+### B4 · Defesa perfeita, Turbina e despertar
+
+A guarda nos 160 ms anteriores a um impacto de velocidade mínima 0,35 devolve o custo e concede 0,85 s para um impulso grátis em dobro. Na Turbina, a guarda no início do trilho compra uma segunda passagem por mais 8 de giro. O impulso na curva intercepta o rival. As 12 Feras têm quatro condições de despertar e recebem 50% de bônus no efeito principal.
+
+Em 243 simulações de `npm test`, a estratégia de precisão venceu 15, 8 e 21 dos 27 confrontos na Caldeira, Tridente e Turbina, respectivamente. Sem comandos, foram 11, 13 e 15. A Tridente merece teste humano de posicionamento junto às saídas. `node tests/smoke.cjs` verificou as três telas.
